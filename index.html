@@ -747,7 +747,7 @@ $('#nvload').onclick=()=>{if(nmap){nvStatus('이미 켜져 있어요.');return}l
 const PLAN_API=LIST_PROXY+'plan/';
 const rid=n=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint8Array(n));return [...r].map(x=>a[x%a.length]).join('')};
 function syncMsg(t){const e=$('#sync');e.hidden=!t;e.textContent=t?'☁ '+t:''}
-function saveShare(){try{share?localStorage.setItem(SHK,JSON.stringify(share)):localStorage.removeItem(SHK)}catch(e){}}
+function saveShare(){if(shareMode==='view')return;try{share?localStorage.setItem(SHK,JSON.stringify(share)):localStorage.removeItem(SHK)}catch(e){}}
 const base=()=>location.origin+location.pathname;
 const viewLink=()=>base()+'#v-'+share.id, editLink=()=>base()+'#e-'+share.id+'-'+share.key;
 async function pushPlan(){

@@ -597,9 +597,9 @@ function parseList(t){
   L.forEach((o,i)=>{
     if(o.tabName){out.push({name:o.tabName,addr:o.x});bs=i+1;return}
     if(!ADDR_RE.test(o.x))return;
-    const cand=L.slice(bs,i).map(z=>z.x).filter(y=>!JUNK_RE.test(y)&&!/^\d+\s*(개|곳)$/.test(y)&&y.length<=40&&!ADDR_RE.test(y));
+    const cand=L.slice(bs,i).map(z=>z.x).filter(y=>!JUNK_RE.test(y)&&!/(리스트|목록|저장한|폴더)/.test(y)&&!/^\d+\s*(개|곳)$/.test(y)&&y.length<=40&&!ADDR_RE.test(y));
     let name='';
-    if(cand.length){const lc=cand[cand.length-1];name=isCat(lc)?(cand.length>=2?cand[cand.length-2]:''):lc}
+    if(cand.length){const lc=cand[cand.length-1],catLike=isCat(lc)||(cand.length>=2&&!/\s|\d/.test(lc)&&lc.length<=6);name=catLike?(cand.length>=2?cand[cand.length-2]:lc):lc}
     bs=i+1;
     out.push({name:name.replace(/^\d+\.\s*/,'').replace(/^\[?네이버\s*지도\]?\s*/,''),addr:o.x});
   });

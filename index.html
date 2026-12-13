@@ -540,7 +540,7 @@ function parseShare(t){
 function geocode(q){return new Promise((res,rej)=>{const N=window.naver&&naver.maps&&naver.maps.Service;if(!N)return rej('nogeo');
   N.geocode({query:q},(st,r)=>{if(st!==N.Status.OK)return rej('err');res(((r.v2&&r.v2.addresses)||[]).slice(0,6).map(a=>({addr:a.roadAddress||a.jibunAddress,sub:a.roadAddress&&a.jibunAddress?a.jibunAddress:'',lat:+a.y,lng:+a.x})))})})}
 let qResults=[],qName='',qLink='';
-function showRes(list){qResults=list;$('#qres').innerHTML=list.map((r,i)=>`<li><button data-qi="${i}"><b>${esc(r.title||qName||r.addr)}</b><span>${esc(r.addr||'')}${r.sub?' · '+esc(r.sub):''}</span><span style="color:var(--nv);font-weight:700">${(+$('#fday').value)?$('#fday').value+'일차 경로에 추가':'선택'}</span></button></li>`).join('')}
+function showRes(list){qResults=list;$('#qres').innerHTML=list.map((r,i)=>`<li><button data-qi="${i}"><b>${esc(r.title||qName||((r.addr||'').match(/\d[\d-]*\s+(.+)$/)||[])[1]||r.addr)}</b><span>${esc(r.addr||'')}${r.sub?' · '+esc(r.sub):''}</span><span style="color:var(--nv);font-weight:700">${(+$('#fday').value)?$('#fday').value+'일차 경로에 추가':'선택'}</span></button></li>`).join('')}
 async function doSearch(){
   const t=$('#q').value.trim();$('#qres').innerHTML='';$('#qmsg').textContent='';
   if(!t){$('#qmsg').textContent='찾을 장소나 주소를 넣어 주세요.';return}
@@ -560,7 +560,7 @@ $('#qgo').onclick=doSearch;
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();doSearch()}});
 $('#q').addEventListener('input',()=>{const p=parseShare($('#q').value);const n=p.name||$('#q').value.trim().split('\n')[0];$('#qnv').href=n?'https://map.naver.com/p/search/'+enc(n):'https://map.naver.com/'});
 $('#qres').onclick=e=>{const b=e.target.closest('[data-qi]');if(!b)return;const r=qResults[+b.dataset.qi];
-  const name=(r.title&&r.title!=='네이버지도 위치'?r.title:qName)||($('#fname').value.trim())||(r.addr||'').split(' ').slice(-2).join(' ');
+  const bld=(r.addr||'').match(/\d[\d-]*\s+(.+)$/),name=(r.title&&r.title!=='네이버지도 위치'&&r.title!==r.addr?r.title:qName)||(bld?bld[1]:'')||($('#fname').value.trim())||(r.addr||'').split(' ').slice(-2).join(' ');
   $('#fname').value=name;$('#floc').value=r.lat.toFixed(6)+', '+r.lng.toFixed(6);curAddr=r.addr||'';curLink=qLink||'';
   if(nmap)nmap.panTo(new naver.maps.LatLng(r.lat,r.lng));
   if(+$('#fday').value&&name){$('#form').requestSubmit();$('#q').value='';$('#qres').innerHTML='';$('#qmsg').textContent=`'${name}'을(를) 경로에 넣었어요. 머무는 시간·예약은 목록에서 수정할 수 있어요.`}

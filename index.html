@@ -125,6 +125,13 @@ ol.tl{list-style:none;margin:0;padding:0}
 
 <style>
 aside h2{font-size:28px;margin-bottom:10px}
+.srch{display:grid;gap:8px;background:var(--soft);padding:16px;border-radius:16px;margin-bottom:6px}
+.sb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sb .go{flex:1 1 120px}
+.sb .nvbtn{min-height:44px}
+.qres{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.qres button{width:100%;text-align:start;padding:8px 12px;min-height:52px;display:grid;gap:2px;background:var(--bg)}
+.qres button b{font-size:15px}.qres button span{font-size:13px;color:var(--muted)}
+.qres button:hover{border-color:var(--nv)}
 form{display:grid;gap:10px;background:var(--soft);padding:16px;border-radius:16px}
 form label{display:grid;gap:3px;font-size:14px;color:var(--muted)}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -147,10 +154,19 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px;font-size:13px;ove
 .krow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}
 </style>
   <aside>
-    <h2 id="ftitle">장소 추가</h2>
+    <h2>장소 찾아서 추가</h2>
+    <div class="srch">
+      <label for="q" class="mt">장소 이름·주소, 또는 네이버지도에서 복사한 공유 내용</label>
+      <textarea id="q" rows="2" placeholder="예: 서울 종로구 사직로 161&#10;또는 네이버지도 공유 → 복사한 내용 붙여넣기"></textarea>
+      <div class="sb"><button class="go" id="qgo">찾기</button><a class="nvbtn" id="qnv" href="https://map.naver.com/" target="_blank" rel="noopener">네이버지도에서 검색 ↗</a></div>
+      <p class="tip">장소 이름으로 찾을 때: <b>네이버지도에서 검색 ↗</b> → 장소 선택 → <b>공유</b> → 복사한 내용을 위 칸에 붙여넣고 <b>찾기</b>. 주소는 바로 입력해도 돼요.</p>
+      <p class="err" id="qmsg"></p>
+      <ul class="qres" id="qres"></ul>
+    </div>
+    <h2 id="ftitle" style="font-size:22px;margin-top:18px">장소 정보</h2>
     <form id="form" autocomplete="off">
       <label>장소 이름<input id="fname" required placeholder="예: 경복궁"></label>
-      <label>위치 (위도, 경도)
+      <label>위치 (검색하면 자동으로 채워져요)
         <span class="loc"><input id="floc" placeholder="37.5796, 126.9770" inputmode="decimal"><button type="button" id="pickbtn">지도에서 찍기</button></span>
       </label>
       <p class="tip">네이버지도·구글지도에서 장소를 우클릭(폰은 길게 누르기)하면 좌표를 복사할 수 있어요. <a id="fsearch" href="https://map.naver.com/" target="_blank" rel="noopener">네이버지도에서 이 장소 찾기 ↗</a></p>
@@ -158,6 +174,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px;font-size:13px;ove
         <label>머무는 시간(분)<input id="fstay" type="number" min="10" step="10" value="60"></label>
         <label>가야 하는 시간대<select id="fslot"><option value="any">아무때나</option><option value="morning">오전 (12시 전)</option><option value="afternoon">오후 (12~17시)</option><option value="evening">저녁 (17시 이후)</option></select></label>
       </div>
+      <label>넣을 날짜<select id="fday"></select></label>
       <fieldset>
         <legend>예약</legend>
         <label>예약 여부<select id="fresv"><option value="none">예약 안 함</option><option value="need">예약 필요 (아직 안 함)</option><option value="done">예약 완료</option></select></label>
@@ -329,7 +346,7 @@ function schedule(ids){
 }
 
 /* ---------- 네이버지도 링크 ---------- */
-const nvWeb=p=>'https://map.naver.com/p/search/'+enc(p.name);
+const nvWeb=p=>p.link&&/^https:\/\/(map\.naver\.com|naver\.me)\//.test(p.link)?p.link:'https://map.naver.com/p/search/'+enc(p.name+(p.addr?' '+p.addr.split(' ').slice(0,2).join(' '):''));
 const nvBook=p=>'https://search.naver.com/search.naver?query='+enc(p.name+' 예약');
 const mode=()=>({4:'walk',20:'public',35:'car'})[S.speed]||'public';
 function nvRoute(stops){
@@ -428,7 +445,7 @@ function loadNaver(key,hosts){
   nvStatus('네이버 지도를 불러오는 중…');
   window.navermap_authFailure=()=>{nvStatus('키 인증에 실패했어요. 네이버 클라우드에 등록한 Web 서비스 URL이 지금 이 페이지 주소('+location.origin+')와 같은지 확인해 주세요.')};
   const sc=document.createElement('script');
-  sc.src=`https://${hosts[0]}/openapi/v3/maps.js?ncpKeyId=${enc(key)}`;
+  sc.src=`https://${hosts[0]}/openapi/v3/maps.js?ncpKeyId=${enc(key)}&submodules=geocoder`;
   sc.onload=()=>{if(!window.naver||!window.naver.maps){nvStatus('지도를 불러오지 못했어요.');return}
     $('#svg').style.display='none';$('#zc').style.display='flex';const m=$('#nmap');m.hidden=false;
     nmap=new naver.maps.Map(m,{center:new naver.maps.LatLng(37.5665,126.978),zoom:12});
@@ -441,6 +458,7 @@ function loadNaver(key,hosts){
 
 /* ---------- 화면 ---------- */
 function render(){
+  if($('#fday').options.length!==S.days+1){const v=$('#fday').value;fillDay2(v===''?'':Math.min(+v||cur+1,S.days))}
   $('#days').value=S.days;$('#start').value=S.start;$('#speed').value=String(S.speed);
   $('#tabs').innerHTML=S.plan.map((ids,d)=>{const need=ids.filter(id=>byId(id).resv==='need').length;return `<button role="tab" aria-selected="${d===cur}" data-d="${d}"><span class="dot" style="background:${COL[d%COL.length]}"></span>${d+1}일차 <span style="opacity:.7">${ids.length}곳</span>${need?`<span class="bd need" style="margin:0">예약 ${need}</span>`:''}</button>`}).join('');
   const ids=S.plan[cur]||[],sc=schedule(ids);
@@ -477,7 +495,7 @@ $('#undo').onclick=()=>{if(!undo.length)return;S=JSON.parse(undo.pop());normaliz
 $('#days').onchange=e=>commit(()=>{S.days=+e.target.value});
 $('#start').onchange=e=>commit(()=>{S.start=e.target.value||'09:00'});
 $('#speed').onchange=e=>commit(()=>{S.speed=+e.target.value});
-$('#tabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){cur=+b.dataset.d;view=null;if(nmap)nvFit='day';render()}};
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){cur=+b.dataset.d;view=null;if(nmap)nvFit='day';if(!editId)fillDay2();render();if(qResults.length)showRes(qResults)}};
 
 $('#tl').onclick=e=>{const u=e.target.closest('[data-up]'),d=e.target.closest('[data-dn]');
   if(u){const i=+u.dataset.up;commit(()=>{const a=S.plan[cur];[a[i-1],a[i]]=[a[i],a[i-1]]})}
@@ -494,23 +512,80 @@ $('#rlist').onclick=e=>{const dn=e.target.closest('[data-rdone]'),ed=e.target.cl
   if(dn){const p=byId(dn.dataset.rdone);commit(()=>{p.resv='done'});startEdit(p.id);$('#fcode').focus()}
   if(ed)startEdit(ed.dataset.redit)};
 
+/* 장소 검색 */
+let curAddr='',curLink='';
+const R6=6378137;
+function merc(x,y){return {lng:x/R6*180/Math.PI,lat:(2*Math.atan(Math.exp(y/R6))-Math.PI/2)*180/Math.PI}}
+function parseShare(t){
+  const out={name:'',addr:'',link:'',loc:null};
+  const urls=t.match(/https?:\/\/\S+/g)||[];
+  for(const u of urls){
+    if(/naver\.(me|com)/.test(u)&&!out.link)out.link=u.replace(/[)\]>,]+$/,'');
+    try{const U=new URL(u),q=U.searchParams;
+      const c=(q.get('c')||'').split(',').map(Number);
+      if(c.length>=2&&Math.abs(c[0])>1000&&Math.abs(c[1])>1000)out.loc=merc(c[0],c[1]);
+      const lng=+(q.get('lng')||q.get('x')),lat=+(q.get('lat')||q.get('y'));
+      if(!out.loc&&lat>-90&&lat<90&&lng>-180&&lng<=180&&lat&&lng)out.loc={lat,lng};
+      const m=decodeURIComponent(U.pathname).match(/\/search\/([^/]+)/);if(m&&!out.name)out.name=m[1];
+    }catch(e){}
+  }
+  const lines=t.replace(/https?:\/\/\S+/g,'').split(/\n/).map(x=>x.replace(/^\s*\[?네이버\s*지도\]?\s*/,'').trim()).filter(Boolean);
+  const isAddr=x=>/(특별시|광역시|특별자치|[가-힣]+(시|도|군|구)\s+[가-힣0-9]+(로|길|동|읍|면|리|가)(\s|\d|$))|[가-힣0-9]+(로|길)\s*\d+/.test(x);
+  const ai=lines.findIndex(isAddr);
+  if(ai>=0){out.addr=lines[ai];const nm=lines.filter((_,i)=>i!==ai)[0];if(nm)out.name=nm}
+  else if(lines.length){out.name=out.name||lines[0]}
+  if(ai===0&&lines.length===1)out.name='';
+  return out;
+}
+function geocode(q){return new Promise((res,rej)=>{const N=window.naver&&naver.maps&&naver.maps.Service;if(!N)return rej('nogeo');
+  N.geocode({query:q},(st,r)=>{if(st!==N.Status.OK)return rej('err');res(((r.v2&&r.v2.addresses)||[]).slice(0,6).map(a=>({addr:a.roadAddress||a.jibunAddress,sub:a.roadAddress&&a.jibunAddress?a.jibunAddress:'',lat:+a.y,lng:+a.x})))})})}
+let qResults=[],qName='',qLink='';
+function showRes(list){qResults=list;$('#qres').innerHTML=list.map((r,i)=>`<li><button data-qi="${i}"><b>${esc(r.title||qName||r.addr)}</b><span>${esc(r.addr||'')}${r.sub?' · '+esc(r.sub):''}</span><span style="color:var(--nv);font-weight:700">${(+$('#fday').value)?$('#fday').value+'일차 경로에 추가':'선택'}</span></button></li>`).join('')}
+async function doSearch(){
+  const t=$('#q').value.trim();$('#qres').innerHTML='';$('#qmsg').textContent='';
+  if(!t){$('#qmsg').textContent='찾을 장소나 주소를 넣어 주세요.';return}
+  const p=parseShare(t);qName=p.name;qLink=p.link;
+  if(p.loc){showRes([{title:p.name||'네이버지도 위치',addr:p.addr,lat:p.loc.lat,lng:p.loc.lng}]);return}
+  const query=p.addr||(p.name&&!p.link?p.name:'');
+  if(!query){$('#qmsg').textContent='링크만으로는 위치를 알 수 없어요. 네이버지도 공유에서 장소 이름과 주소가 함께 복사되게 하거나, 주소를 직접 넣어 주세요.';return}
+  $('#qmsg').textContent='찾는 중…';
+  try{const list=await geocode(query);
+    if(!list.length){$('#qmsg').innerHTML=p.addr?'주소를 찾지 못했어요. 주소를 다시 확인해 주세요.':'장소 이름으로는 바로 찾을 수 없어요. 오른쪽 <b>네이버지도에서 검색 ↗</b>으로 찾은 뒤 <b>공유 → 복사</b>한 내용을 붙여넣어 주세요.';return}
+    $('#qmsg').textContent=list.length>1?'여러 곳이 나왔어요. 맞는 곳을 눌러 주세요.':'';
+    if(!p.addr)qName='';
+    showRes(list);
+  }catch(e){$('#qmsg').textContent=e==='nogeo'?'주소 검색은 네이버 지도가 켜진 화면(GitHub 주소)에서 돼요. 여기서는 네이버지도 주소창 링크를 붙여넣거나 지도에서 찍어 주세요.':'검색 중 문제가 생겼어요. 잠시 뒤 다시 해 주세요.'}
+}
+$('#qgo').onclick=doSearch;
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();doSearch()}});
+$('#q').addEventListener('input',()=>{const p=parseShare($('#q').value);const n=p.name||$('#q').value.trim().split('\n')[0];$('#qnv').href=n?'https://map.naver.com/p/search/'+enc(n):'https://map.naver.com/'});
+$('#qres').onclick=e=>{const b=e.target.closest('[data-qi]');if(!b)return;const r=qResults[+b.dataset.qi];
+  const name=(r.title&&r.title!=='네이버지도 위치'?r.title:qName)||($('#fname').value.trim())||(r.addr||'').split(' ').slice(-2).join(' ');
+  $('#fname').value=name;$('#floc').value=r.lat.toFixed(6)+', '+r.lng.toFixed(6);curAddr=r.addr||'';curLink=qLink||'';
+  if(nmap)nmap.panTo(new naver.maps.LatLng(r.lat,r.lng));
+  if(+$('#fday').value&&name){$('#form').requestSubmit();$('#q').value='';$('#qres').innerHTML='';$('#qmsg').textContent=`'${name}'을(를) 경로에 넣었어요. 머무는 시간·예약은 목록에서 수정할 수 있어요.`}
+  else{$('#qmsg').textContent='아래 장소 정보를 확인하고 추가를 눌러 주세요.';$('#fname').focus()}};
+$('#fday').onchange=()=>{if(qResults.length)showRes(qResults)};
+
 /* 장소 폼 */
+function fillDay2(v){$('#fday').innerHTML='<option value="">나중에 정하기</option>'+S.plan.map((_,d)=>`<option value="${d+1}">${d+1}일차</option>`).join('');$('#fday').value=v===''?'':String(v??cur+1)}
 function fillDays(v){$('#frday').innerHTML='<option value="">상관없음</option>'+S.plan.map((_,d)=>`<option value="${d+1}">${d+1}일차</option>`).join('');$('#frday').value=v?String(v):''}
 function syncResv(){const on=$('#fresv').value!=='none';$('#rfields').hidden=!on;$('#rfields').style.display=on?'grid':'none'}
 $('#fresv').onchange=syncResv;
 $('#fname').oninput=()=>{const n=$('#fname').value.trim();$('#fsearch').href=n?'https://map.naver.com/p/search/'+enc(n):'https://map.naver.com/'};
 function parseLoc(v){const m=String(v).match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(!m)return null;let lat=+m[1],lng=+m[2];if(Math.abs(lat)>90&&Math.abs(lng)<=90)[lat,lng]=[lng,lat];if(Math.abs(lat)>90||Math.abs(lng)>180)return null;return {lat,lng}}
-function resetForm(){editId=null;$('#form').reset();$('#fstay').value=60;fillDays('');syncResv();$('#ftitle').textContent='장소 추가';$('#fsubmit').textContent='추가';$('#fcancel').hidden=true;$('#ferr').textContent='';$('#fsearch').href='https://map.naver.com/'}
-function startEdit(id){const p=byId(id);if(!p)return;editId=id;$('#fname').value=p.name;$('#floc').value=p.lat.toFixed(5)+', '+p.lng.toFixed(5);$('#fstay').value=p.stay;$('#fslot').value=p.slot;$('#fresv').value=p.resv;fillDays(p.rday);$('#frtime').value=p.rtime||'';$('#fppl').value=p.ppl||'';$('#fcode').value=p.code||'';$('#fmemo').value=p.memo||'';syncResv();$('#ftitle').textContent='장소 수정';$('#fsubmit').textContent='저장';$('#fcancel').hidden=false;$('#fname').oninput();$('#form').scrollIntoView({block:'nearest'})}
+function resetForm(){editId=null;$('#form').reset();$('#fstay').value=60;fillDays('');fillDay2();curAddr='';curLink='';syncResv();$('#ftitle').textContent='장소 추가';$('#fsubmit').textContent='추가';$('#fcancel').hidden=true;$('#ferr').textContent='';$('#fsearch').href='https://map.naver.com/'}
+function startEdit(id){const p=byId(id);if(!p)return;editId=id;$('#fname').value=p.name;$('#floc').value=p.lat.toFixed(5)+', '+p.lng.toFixed(5);$('#fstay').value=p.stay;$('#fslot').value=p.slot;$('#fresv').value=p.resv;fillDays(p.rday);fillDay2(dayOf(id)>=0?dayOf(id)+1:'');curAddr=p.addr||'';curLink=p.link||'';$('#frtime').value=p.rtime||'';$('#fppl').value=p.ppl||'';$('#fcode').value=p.code||'';$('#fmemo').value=p.memo||'';syncResv();$('#ftitle').textContent='장소 수정';$('#fsubmit').textContent='저장';$('#fcancel').hidden=false;$('#fname').oninput();$('#form').scrollIntoView({block:'nearest'})}
 $('#form').onsubmit=e=>{e.preventDefault();
   const name=$('#fname').value.trim(),loc=parseLoc($('#floc').value),stay=Math.max(10,+$('#fstay').value||60),slot=$('#fslot').value,resv=$('#fresv').value;
   if(!name){$('#ferr').textContent='장소 이름을 적어 주세요.';return}
   if(!loc){$('#ferr').textContent='위치를 "37.5796, 126.9770"처럼 위도, 경도로 넣거나 지도에서 찍어 주세요.';return}
   const r=resv==='none'?{rday:null,rtime:'',ppl:'',code:'',memo:''}:{rday:+$('#frday').value||null,rtime:$('#frtime').value,ppl:+$('#fppl').value||'',code:$('#fcode').value.trim(),memo:$('#fmemo').value.trim()};
   const id=editId;
-  commit(()=>{S.sample=false;const data={name,stay,slot,resv,...r,...loc};
-    if(id){const p=byId(id);const oldDay=p.rday;Object.assign(p,data);const d=(p.rday|0)-1;if(resv!=='none'&&d>=0&&d<S.days&&d!==dayOf(id)&&oldDay!==p.rday){S.plan.forEach(a=>{const i=a.indexOf(id);if(i>=0)a.splice(i,1)});S.un=S.un.filter(x=>x!==id);insertBest(d,id)}}
-    else{const nid='p'+Date.now().toString(36);S.places.push({id:nid,...data});const d=(data.rday|0)-1;if(d>=0&&d<S.days)insertBest(d,nid);else S.un.push(nid)}});
+  const fd=+$('#fday').value||0;
+  commit(()=>{S.sample=false;const data={name,stay,slot,resv,...r,...loc,addr:curAddr,link:curLink};
+    if(id){const p=byId(id);const oldDay=p.rday;Object.assign(p,data);if(resv==='none'||!p.rday){const nd=fd-1,od=dayOf(id);if(nd!==od){S.plan.forEach(a=>{const i=a.indexOf(id);if(i>=0)a.splice(i,1)});S.un=S.un.filter(x=>x!==id);if(nd>=0&&nd<S.days)insertBest(nd,id);else S.un.push(id)}}const d=(p.rday|0)-1;if(resv!=='none'&&d>=0&&d<S.days&&d!==dayOf(id)&&oldDay!==p.rday){S.plan.forEach(a=>{const i=a.indexOf(id);if(i>=0)a.splice(i,1)});S.un=S.un.filter(x=>x!==id);insertBest(d,id)}}
+    else{const nid='p'+Date.now().toString(36);S.places.push({id:nid,...data});let d=(data.rday|0)-1;if(!(d>=0&&d<S.days))d=fd-1;if(d>=0&&d<S.days){insertBest(d,nid);cur=d;view=null;nvFit='day'}else S.un.push(nid)}});
   resetForm();
 };
 $('#fcancel').onclick=resetForm;
@@ -548,7 +623,7 @@ $('#nvload').onclick=()=>{if(nmap){nvStatus('이미 켜져 있어요.');return}l
 const ro=new ResizeObserver(()=>{if(!nmap)drawBoard()});ro.observe($('#svg'));
 normalize();
 if(first){autoPlan();save()}
-fillDays('');syncResv();
+fillDays('');fillDay2();syncResv();
 let savedKey='';try{savedKey=localStorage.getItem(KEYK)||''}catch(x){}
 if(location.hostname===NV_HOST)savedKey=savedKey||NV_KEY;
 if(savedKey){$('#nvkey').value=savedKey;loadNaver(savedKey)}

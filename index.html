@@ -39,6 +39,17 @@ header p{margin:4px 0 0;opacity:.85;font-size:15px}
 .set input[type=number]{width:80px}
 .go{background:var(--acc);color:#fff;border:0;font-weight:700;padding:0 20px}
 .ghost{background:transparent;color:#fff;border-color:#ffffff66}
+.sync{font-size:13px;color:#d9eef1;align-self:center}
+.robar{background:#fff4d6;color:#5c4400;padding:10px 0;font-size:15px}
+:root[data-theme=dark] .robar{background:#3b3216;color:#ffe9a8}
+body.ro aside,body.ro .ctl,body.ro .xbox h3 button,body.ro .xi .ctl,body.ro #unbox select,body.ro [data-kadd],body.ro [data-kdel],body.ro #undo,body.ro #sharebtn,body.ro .tm small{display:none!important}
+body.ro main{grid-template-columns:minmax(0,1fr)!important}
+body.ro #days,body.ro #speed,body.ro #dstart{pointer-events:none;opacity:.7}
+.shp{position:fixed;inset:0;background:#0007;z-index:50;display:grid;place-items:center;padding:16px}
+.shp>div{background:var(--bg);color:var(--ink);border-radius:16px;padding:20px;max-width:560px;width:100%;display:grid;gap:12px;max-height:90vh;overflow:auto}
+.shp h2{font-size:26px}
+.shp .lk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.shp .lk input{font-size:14px}
 </style>
 <header>
   <div class="wrap">
@@ -50,9 +61,13 @@ header p{margin:4px 0 0;opacity:.85;font-size:15px}
       <label>여행 일수<input id="days" type="number" min="1" max="14"></label>
       <label>이동 수단<select id="speed"><option value="4">도보</option><option value="20">대중교통</option><option value="35">자동차</option></select></label>
       <button class="ghost" id="undo">되돌리기</button>
+      <button class="ghost" id="sharebtn">공유</button>
+      <span id="sync" class="sync" hidden></span>
     </div>
   </div>
 </header>
+<div class="robar" id="robar" hidden><div class="wrap">보기 전용으로 공유된 일정이에요. 수정은 편집 링크를 받은 사람만 할 수 있어요.</div></div>
+<div class="shp" id="shp" hidden><div role="dialog" aria-modal="true" aria-labelledby="shtitle"><h2 id="shtitle">일정 공유</h2><div id="shbody"></div><button type="button" id="shclose">닫기</button></div></div>
 
 <style>
 main{display:grid;gap:24px;grid-template-columns:minmax(0,1fr);padding:22px 0 40px}
@@ -263,7 +278,10 @@ const enc=encodeURIComponent;
 
 const blank=()=>({days:3,start:'09:00',speed:20,places:[],plan:[],un:[],keep:[],starts:[],pre:[],post:[]});
 function load(){try{const v=JSON.parse(localStorage.getItem(K));if(v&&Array.isArray(v.places))return v}catch(e){}return null}
-function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+const SHK='tcp.share';
+let share=null,shareMode='',shVer=0,pushT=null,pushing=false,dirty=false;
+try{share=JSON.parse(localStorage.getItem(SHK)||'null')}catch(e){}
+function save(){if(shareMode==='view')return;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}if(share&&shareMode==='edit'){dirty=true;clearTimeout(pushT);pushT=setTimeout(pushPlan,1500);syncMsg('저장 중…')}}
 
 let S=load();
 if(!S||S.sample)S={...blank(),days:S?.days||3,speed:S?.speed||20};
@@ -294,7 +312,7 @@ function normalize(){
   S.places.forEach(p=>{if(!seen.has(p.id))S.un.push(p.id)});
   if(cur>=S.days)cur=S.days-1;
 }
-function commit(fn){undo.push(JSON.stringify(S));if(undo.length>40)undo.shift();fn();normalize();save();render()}
+function commit(fn){if(shareMode==='view')return;undo.push(JSON.stringify(S));if(undo.length>40)undo.shift();fn();normalize();save();render()}
 
 function pathLen(seq,anchor){let s=0,prev=anchor;seq.forEach(p=>{if(prev)s+=km(prev,p);prev=p});return s}
 function nn(g,anchor){
@@ -724,6 +742,68 @@ $('#jload').onclick=()=>{let v;try{v=JSON.parse($('#json').value)}catch(x){$('#j
   if(!v||!Array.isArray(v.places)||!v.places.every(p=>p&&typeof p.name==='string'&&isFinite(p.lat)&&isFinite(p.lng))){$('#jmsg').textContent='장소 정보가 빠져 있어서 가져올 수 없어요.';return}
   v.places.forEach(p=>{p.id=String(p.id);p.stay=+p.stay||60});cur=0;nvFit=true;view=null;commit(()=>{S=v});$('#jmsg').textContent='가져왔어요.'};
 $('#nvload').onclick=()=>{if(nmap){nvStatus('이미 켜져 있어요.');return}loadNaver($('#nvkey').value.trim())};
+
+/* ---------- 공유 (Cloudflare KV) ---------- */
+const PLAN_API=LIST_PROXY+'plan/';
+const rid=n=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint8Array(n));return [...r].map(x=>a[x%a.length]).join('')};
+function syncMsg(t){const e=$('#sync');e.hidden=!t;e.textContent=t?'☁ '+t:''}
+function saveShare(){try{share?localStorage.setItem(SHK,JSON.stringify(share)):localStorage.removeItem(SHK)}catch(e){}}
+const base=()=>location.origin+location.pathname;
+const viewLink=()=>base()+'#v-'+share.id, editLink=()=>base()+'#e-'+share.id+'-'+share.key;
+async function pushPlan(){
+  if(!share||shareMode!=='edit'||pushing)return;pushing=true;dirty=false;
+  try{const r=await fetch(PLAN_API+share.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:share.key,ver:shVer,data:S})});const j=await r.json();
+    if(r.ok){shVer=j.ver;share.ver=shVer;saveShare();syncMsg('공유 저장됨')}
+    else if(r.status===409){applyRemote(j);syncMsg('다른 사람이 먼저 고쳐서 최신 일정으로 바꿨어요')}
+    else if(r.status===403){syncMsg('편집 권한이 없어요');shareMode='view';setRO()}
+    else syncMsg('공유 저장 실패 · 잠시 뒤 다시 시도');
+  }catch(e){syncMsg('오프라인 · 연결되면 다시 저장해요');dirty=true}
+  pushing=false;if(dirty){clearTimeout(pushT);pushT=setTimeout(pushPlan,4000)}
+}
+function applyRemote(j){if(!j||!j.data||!Array.isArray(j.data.places))return;S=j.data;shVer=j.ver;if(share){share.ver=shVer;saveShare()}normalize();if(shareMode==='edit')try{localStorage.setItem(K,JSON.stringify(S))}catch(e){};xEdit=null;render()}
+async function pullPlan(first){
+  if(!share||pushing||dirty)return;
+  try{const r=await fetch(PLAN_API+share.id,{cache:'no-store'});const j=await r.json();
+    if(r.ok){if(first||j.ver>shVer){const changed=!first;applyRemote(j);syncMsg(shareMode==='view'?'보기 전용 · 최신':(changed?'다른 사람이 고친 내용을 불러왔어요':'공유 중 · 최신'))}}
+    else if(r.status===404){syncMsg('공유된 일정을 찾을 수 없어요')}
+  }catch(e){syncMsg('오프라인')}
+}
+let syncOn=false;
+function startSync(){if(syncOn)return;syncOn=true;setInterval(()=>{if(document.visibilityState==='visible')pullPlan(false)},30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullPlan(false)})}
+function setRO(){document.body.classList.toggle('ro',shareMode==='view');$('#robar').hidden=shareMode!=='view'}
+async function createShare(){
+  const btn=$('#shmake');if(btn){btn.disabled=true;btn.textContent='만드는 중…'}
+  share={id:rid(12),key:rid(24),ver:0};shVer=0;shareMode='edit';
+  try{const r=await fetch(PLAN_API+share.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:share.key,ver:0,data:S})});const j=await r.json();
+    if(!r.ok)throw new Error(j.error||'fail');shVer=j.ver;share.ver=shVer;saveShare();syncMsg('공유 중');startSync();openShare();
+  }catch(e){share=null;shareMode='';saveShare();$('#shbody').innerHTML='<p class="warn">공유 링크를 만들지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.</p>'}
+}
+function copyBtn(id){const i=$('#'+id);try{navigator.clipboard.writeText(i.value).then(()=>{i.nextElementSibling.textContent='복사됨'},()=>{i.select()})}catch(e){i.select()}}
+function openShare(){
+  $('#shp').hidden=false;
+  if(!share){$('#shbody').innerHTML=`<p>지금 일정은 이 브라우저에만 저장돼 있어서 다른 사람은 볼 수 없어요. 공유 링크를 만들면 일정이 인터넷(내 Cloudflare 저장 공간)에 저장되고, 링크를 받은 사람은 휴대폰이나 다른 컴퓨터에서도 같은 일정을 볼 수 있어요.</p><p class="mt">링크는 두 가지예요. <b>보기 링크</b>는 보기만, <b>편집 링크</b>는 함께 고칠 수 있어요. 링크를 아는 사람은 누구나 열 수 있으니 필요한 사람에게만 보내세요.</p><button class="go" id="shmake" type="button">공유 링크 만들기</button>`;return}
+  $('#shbody').innerHTML=`<p>이 일정은 공유 중이에요. 고치면 자동으로 저장되고, 다른 사람 화면에도 30초 안에 반영돼요.</p>
+  <label class="mt">보기 링크 (보기만 가능)</label><div class="lk"><input id="shv" readonly value="${esc(viewLink())}"><button type="button" data-cp="shv">복사</button></div>
+  ${shareMode==='edit'?`<label class="mt">편집 링크 (함께 고치기)</label><div class="lk"><input id="she" readonly value="${esc(editLink())}"><button type="button" data-cp="she">복사</button></div>`:''}
+  <p class="mt">휴대폰에서 열 때도 이 링크를 쓰세요. 그냥 주소로 열면 그 기기에 저장된 일정이 보여요.</p>
+  <button type="button" id="shstop">이 기기에서 공유 끊기</button>`;
+}
+$('#sharebtn').onclick=openShare;
+$('#shclose').onclick=()=>{$('#shp').hidden=true};
+$('#shp').addEventListener('click',e=>{if(e.target.id==='shp')$('#shp').hidden=true;if(e.target.id==='shmake')createShare();const c=e.target.closest('[data-cp]');if(c)copyBtn(c.dataset.cp);
+  if(e.target.id==='shstop'){share=null;shareMode='';saveShare();syncMsg('');history.replaceState(null,'',base());$('#shp').hidden=true}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#shp').hidden=true});
+/* 링크로 열었을 때 */
+(function(){const h=location.hash.slice(1);let m;
+  if((m=h.match(/^v-([A-Za-z0-9]{8,24})$/))){share={id:m[1],key:'',ver:0};shareMode='view';setRO();syncMsg('불러오는 중…');S={...blank(),places:[]};undo=[]}
+  else if((m=h.match(/^e-([A-Za-z0-9]{8,24})-([A-Za-z0-9]{16,64})$/))){
+    const same=share&&share.id===m[1];
+    if(!same&&S.places.length&&!confirm('이 기기에 있던 일정 대신 공유받은 일정을 엽니다. 지금 일정은 일정 옮기기로 먼저 백업해 두세요. 계속할까요?')){history.replaceState(null,'',base());return}
+    share={id:m[1],key:m[2],ver:same?share.ver:0};shareMode='edit';shVer=share.ver||0;saveShare();syncMsg('불러오는 중…')}
+  else if(share&&share.key){shareMode='edit';shVer=share.ver||0}
+  else share=null;
+  if(share){pullPlan(true);startSync()}
+})();
 
 const ro=new ResizeObserver(()=>{if(!nmap)drawBoard()});ro.observe($('#svg'));
 normalize();

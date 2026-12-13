@@ -48,9 +48,7 @@ header p{margin:4px 0 0;opacity:.85;font-size:15px}
     </div>
     <div class="set">
       <label>여행 일수<input id="days" type="number" min="1" max="14"></label>
-      <label>하루 시작<input id="start" type="time"></label>
       <label>이동 수단<select id="speed"><option value="4">도보</option><option value="20">대중교통</option><option value="35">자동차</option></select></label>
-      <button class="go" id="auto">자동으로 코스 짜기</button>
       <button class="ghost" id="undo">되돌리기</button>
     </div>
   </div>
@@ -74,6 +72,7 @@ main{display:grid;gap:24px;grid-template-columns:minmax(0,1fr);padding:22px 0 40
 .dot{width:12px;height:12px;border-radius:50%;flex:none}
 .sum{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;color:var(--muted);font-size:15px;margin:6px 0 10px}
 .sum b{color:var(--ink);font-size:20px}
+.ds{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink);font-weight:700}.ds input{width:auto;min-height:40px}
 .nvbtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:99px;background:var(--nv);color:#fff;font-size:14px;font-weight:700;text-decoration:none}
 ol.tl{list-style:none;margin:0;padding:0}
 .tl li.it{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
@@ -95,6 +94,17 @@ ol.tl{list-style:none;margin:0;padding:0}
 .bd{display:inline-block;font-size:12px;line-height:20px;padding:0 8px;border-radius:99px;font-weight:700;color:#fff;margin-inline-end:4px}
 .bd.need{background:var(--acc)}.bd.done{background:var(--ok)}
 .rinfo{font-size:14px;margin-top:2px}
+.xbox{border-left:4px solid var(--line);padding:4px 0 4px 12px;margin:8px 0}
+.xbox h3{font-size:15px;margin:4px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.xbox h3 button{min-height:36px;font-size:14px}
+.xbox ul{list-style:none;margin:0;padding:0}
+.xi{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:start;padding:8px 0;border-top:1px dashed var(--line)}
+.xi .tm{font-weight:700;font-variant-numeric:tabular-nums}
+.xi .ctl{display:flex;gap:4px}.xi .ctl button{min-height:36px;padding:0 10px;font-size:14px}
+.xform{display:grid;gap:8px;background:var(--soft);padding:12px;border-radius:12px;margin:6px 0}
+.xform .row3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.xform label{display:grid;gap:2px;font-size:13px;color:var(--muted)}
+.xform .b{display:flex;gap:8px}
 </style>
 <div class="wrap">
 <main>
@@ -103,7 +113,9 @@ ol.tl{list-style:none;margin:0;padding:0}
     <p class="mt" id="boardnote" style="margin:6px 0 0">배경은 페이지에 담긴 간단한 지도예요(시·군·구 경계와 큰 강, 통계청 2013 · Natural Earth). 길·건물까지 보려면 각 장소의 <b>네이버지도 ↗</b>를 누르세요.</p>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div class="sum" id="sum"></div>
+    <div class="xbox" id="prebox"></div>
     <ol class="tl" id="tl"></ol>
+    <div class="xbox" id="postbox"></div>
     <div id="unbox"></div>
 
 <style>
@@ -209,8 +221,7 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px;font-size:13px;ove
       <button type="button" id="fcancel" hidden>수정 취소</button>
     </form>
     <ul class="plist" id="plist"></ul>
-    <p class="mt" id="samplenote"></p>
-    <p><button id="reset" class="danger">전부 지우고 새로 시작</button> <button id="loadsample">예시 불러오기</button></p>
+    <p><button id="reset" class="danger">전부 지우고 새로 시작</button></p>
 
     <details id="nvbox">
       <summary>네이버 지도 화면으로 보기</summary>
@@ -247,19 +258,12 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const enc=encodeURIComponent;
 
-function sample(){
-  const P=[['경복궁',37.5796,126.9770,120,'morning'],['북촌한옥마을',37.5826,126.9830,90,'any'],['인사동',37.5740,126.9850,60,'any'],['광장시장',37.5700,126.9996,60,'any'],['동대문디자인플라자',37.5665,127.0092,60,'any'],['남산서울타워',37.5512,126.9882,90,'evening'],['명동',37.5636,126.9827,90,'any'],['홍대 거리',37.5563,126.9220,120,'afternoon'],['망원한강공원',37.5554,126.8946,60,'evening'],['롯데월드타워',37.5126,127.1025,120,'any'],['석촌호수',37.5096,127.1050,60,'any'],['코엑스 별마당도서관',37.5100,127.0600,60,'any'],['성수동 카페거리',37.5445,127.0560,90,'any'],['서울숲',37.5444,127.0374,60,'morning']];
-  const s={days:3,start:'09:00',speed:20,sample:true,places:P.map((p,i)=>({id:'p'+(i+1),name:p[0],lat:p[1],lng:p[2],stay:p[3],slot:p[4],resv:'none'})),plan:[],un:[]};
-  Object.assign(s.places[1],{resv:'done',rday:2,rtime:'12:30',ppl:2,code:'2041-778',memo:'북촌 한옥 찻집, 10분 전 도착',name:'북촌 한옥찻집'});
-  Object.assign(s.places[12],{resv:'need',rday:3,rtime:'',memo:'성수 팝업 사전예약'});
-  s.un=s.places.map(p=>p.id);
-  return s;
-}
+const blank=()=>({days:3,start:'09:00',speed:20,places:[],plan:[],un:[],starts:[],pre:[],post:[]});
 function load(){try{const v=JSON.parse(localStorage.getItem(K));if(v&&Array.isArray(v.places))return v}catch(e){}return null}
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 
-let S=load(),first=!S;
-if(!S)S=sample();
+let S=load();
+if(!S||S.sample)S={...blank(),days:S?.days||3,speed:S?.speed||20};
 let undo=[],cur=0,picking=false,editId=null;
 
 const byId=id=>S.places.find(p=>p.id===id);
@@ -274,6 +278,8 @@ function tt(a,b){const m=km(a,b)*1.3/S.speed*60;return Math.max(5,Math.round(m/5
 
 function normalize(){
   S.days=Math.max(1,Math.min(14,S.days|0||1));
+  ['starts','pre','post'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[];S[k].length=Math.min(S[k].length,S.days)});
+  for(let d=0;d<S.days;d++){if(!S.starts[d])S.starts[d]=S.start||'09:00';if(!Array.isArray(S.pre[d]))S.pre[d]=[];if(!Array.isArray(S.post[d]))S.post[d]=[]}
   S.places.forEach(p=>{if(!RES[p.resv])p.resv='none';if(!SLOT[p.slot])p.slot='any'});
   const ids=new Set(S.places.map(p=>p.id));
   S.plan=(S.plan||[]).map(d=>d.filter(id=>ids.has(id)));
@@ -286,36 +292,6 @@ function normalize(){
 }
 function commit(fn){undo.push(JSON.stringify(S));if(undo.length>40)undo.shift();fn();normalize();save();render()}
 
-/* ---------- 자동 배치 ---------- */
-function autoPlan(){
-  const P=S.places;if(!P.length)return;
-  const lat0=P.reduce((a,p)=>a+p.lat,0)/P.length,c=Math.cos(lat0*Math.PI/180);
-  const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2;
-  const k=Math.min(S.days,P.length);
-  const X=P.map(p=>[p.lng*c,p.lat]),cen0=[X.reduce((a,x)=>a+x[0],0)/X.length,X.reduce((a,x)=>a+x[1],0)/X.length];
-  const seeds=[X.reduce((bi,x,i)=>d2(x,cen0)>d2(X[bi],cen0)?i:bi,0)];
-  while(seeds.length<k){let best=-1,bd=-1;X.forEach((x,i)=>{if(seeds.includes(i))return;const m=Math.min(...seeds.map(s=>d2(x,X[s])));if(m>bd){bd=m;best=i}});seeds.push(best)}
-  let C=seeds.map(i=>X[i].slice()),A=new Array(P.length).fill(0);
-  for(let it=0;it<30;it++){
-    A=X.map(x=>{let b=0;C.forEach((cc,j)=>{if(d2(x,cc)<d2(x,C[b]))b=j});return b});
-    C=C.map((cc,j)=>{const m=X.filter((_,i)=>A[i]===j);return m.length?[m.reduce((a,x)=>a+x[0],0)/m.length,m.reduce((a,x)=>a+x[1],0)/m.length]:cc});
-  }
-  const total=P.reduce((a,p)=>a+p.stay,0),cap=total/k*1.3;
-  const load=j=>P.reduce((a,p,i)=>a+(A[i]===j?p.stay:0),0);
-  for(let g=0;g<200;g++){
-    const over=[...Array(k).keys()].filter(j=>load(j)>cap);if(!over.length)break;
-    let mv=null;
-    over.forEach(j=>P.forEach((p,i)=>{if(A[i]!==j)return;for(let t=0;t<k;t++){if(t===j||load(t)+p.stay>cap)continue;const cost=d2(X[i],C[t])-d2(X[i],C[j]);if(!mv||cost<mv.cost)mv={i,t,cost}}}));
-    if(!mv)break;A[mv.i]=mv.t;
-  }
-  const groups=[...Array(k).keys()].map(j=>P.filter((_,i)=>A[i]===j)).filter(g=>g.length);
-  groups.sort((a,b)=>Math.min(...a.map(p=>p.lng))-Math.min(...b.map(p=>p.lng)));
-  const days=[...Array(S.days)].map((_,i)=>groups[i]||[]);
-  /* 예약 날짜가 정해진 장소는 그 날로 */
-  P.forEach(p=>{const d=(p.rday|0)-1;if(p.resv==='none'||d<0||d>=S.days)return;days.forEach(g=>{const i=g.indexOf(p);if(i>=0)g.splice(i,1)});days[d].push(p)});
-  S.plan=days.map(g=>route(g).map(p=>p.id));
-  S.un=[];
-}
 function pathLen(seq,anchor){let s=0,prev=anchor;seq.forEach(p=>{if(prev)s+=km(prev,p);prev=p});return s}
 function nn(g,anchor){
   if(!g.length)return[];
@@ -330,8 +306,9 @@ function improve(seq,ok,anchor){
   return out;
 }
 /* 하루 순서 비용: 끝나는 시각 + 시간대·예약에 늦는 벌점 + 이동거리 */
-function dayCost(seq){
-  let t=toMin(S.start),prev=null,pen=0,dist=0;
+const dayStart=d=>(S.starts&&S.starts[d])||S.start||'09:00';
+function dayCost(seq,d){
+  let t=toMin(dayStart(d??cur)),prev=null,pen=0,dist=0;
   for(const p of seq){if(prev){t+=tt(prev,p);dist+=km(prev,p)}const f=fixedAt(p);
     if(f!==null){if(t<f)t=f;else pen+=(t-f)*20}else{const w=SLOT[p.slot];if(t<w[1])t=w[1];if(t>w[2])pen+=(t-w[2])*20}
     t+=p.stay;prev=p}
@@ -341,16 +318,16 @@ function route(g){
   const rank=p=>({morning:0,any:1,afternoon:1,evening:2})[effSlot(p)];
   let out=[],last=null;
   [0,1,2].forEach(r=>{const part=g.filter(p=>rank(p)===r);const s=improve(nn(part,last),()=>true,last);out=out.concat(s);if(s.length)last=s[s.length-1]});
-  let best=dayCost(out),imp=true;
+  let best=dayCost(out,cur),imp=true;
   while(imp){imp=false;const n=out.length;
-    for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){const t=out.slice(0,i).concat(out.slice(i,j+1).reverse(),out.slice(j+1));const c=dayCost(t);if(c+1e-6<best){best=c;out=t;imp=true}}
-    for(let i=0;i<n;i++)for(let j=0;j<n;j++){if(i===j)continue;const t=out.slice();const [x]=t.splice(i,1);t.splice(j,0,x);const c=dayCost(t);if(c+1e-6<best){best=c;out=t;imp=true}}}
+    for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){const t=out.slice(0,i).concat(out.slice(i,j+1).reverse(),out.slice(j+1));const c=dayCost(t,cur);if(c+1e-6<best){best=c;out=t;imp=true}}
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){if(i===j)continue;const t=out.slice();const [x]=t.splice(i,1);t.splice(j,0,x);const c=dayCost(t,cur);if(c+1e-6<best){best=c;out=t;imp=true}}}
   return out;
 }
 
 /* ---------- 시간표 ---------- */
-function schedule(ids){
-  let t=toMin(S.start),prev=null;const rows=[];
+function schedule(ids,d){
+  let t=toMin(dayStart(d??cur)),prev=null;const rows=[];
   ids.forEach(id=>{const p=byId(id);const mv=prev?tt(prev,p):0;t+=mv;const f=fixedAt(p);let wait=0,late=0,slotLate=false;
     if(f!==null){wait=Math.max(0,f-t);late=Math.max(0,t-f);t+=wait}
     else{const w=SLOT[p.slot];wait=Math.max(0,w[1]-t);t+=wait;slotLate=t>w[2]}
@@ -472,10 +449,10 @@ function loadNaver(key,hosts){
 /* ---------- 화면 ---------- */
 function render(){
   if($('#fday').options.length!==S.days+1){const v=$('#fday').value;fillDay2(v===''?'':Math.min(+v||cur+1,S.days))}
-  $('#days').value=S.days;$('#start').value=S.start;$('#speed').value=String(S.speed);
+  $('#days').value=S.days;$('#speed').value=String(S.speed);
   $('#tabs').innerHTML=S.plan.map((ids,d)=>{const need=ids.filter(id=>byId(id).resv==='need').length;return `<button role="tab" aria-selected="${d===cur}" data-d="${d}"><span class="dot" style="background:${COL[d%COL.length]}"></span>${d+1}일차 <span style="opacity:.7">${ids.length}곳</span>${need?`<span class="bd need" style="margin:0">예약 ${need}</span>`:''}</button>`}).join('');
-  const ids=S.plan[cur]||[],sc=schedule(ids);
-  $('#sum').innerHTML=ids.length?`<span><b>${fmt(toMin(S.start))} ~ ${fmt(sc.end)}</b></span><span>장소 ${ids.length}곳 · 이동 합계 ${dur(sc.move)}</span>${sc.end>22*60?'<span class="warn">밤 10시를 넘겨요. 장소를 다른 날로 옮겨 보세요.</span>':''}${dayRouteLinks(ids)}`:'';
+  const ids=S.plan[cur]||[],sc=schedule(ids,cur);
+  $('#sum').innerHTML=`<label class="ds">${cur+1}일차 시작<input type="time" id="dstart" value="${dayStart(cur)}"></label>`+(ids.length?`<span><b>${fmt(toMin(dayStart(cur)))} ~ ${fmt(sc.end)}</b></span><span>장소 ${ids.length}곳 · 이동 합계 ${dur(sc.move)}</span>${sc.end>22*60?'<span class="warn">밤 10시를 넘겨요. 장소를 다른 날로 옮겨 보세요.</span>':''}${dayRouteLinks(ids)}`:'');
   const dayOpts=i=>S.plan.map((_,d)=>d===i?'':`<option value="${d}">${d+1}일차로</option>`).join('');
   const sub=t=>`<li class="mv">${t}</li>`;
   $('#tl').innerHTML=ids.length?sc.rows.map((r,i)=>{const p=r.p,prev=i?byId(ids[i-1]):null;
@@ -485,14 +462,14 @@ function render(){
     const badge=p.resv==='none'?'':`<span class="bd ${p.resv}">${RES[p.resv]}</span>`;
     const rinfo=p.resv==='none'?'':`<div class="rinfo">${badge}${[p.rtime?p.rtime+' 예약':'',p.ppl?p.ppl+'명':'',p.code?'#'+esc(p.code):'',esc(p.memo||'')].filter(Boolean).join(' · ')}${r.late?` <span class="warn">예약 시각보다 ${dur(r.late)} 늦게 도착해요</span>`:''}</div>`;
     h+=`<li class="it" data-i="${i}"><span class="tm" title="끌어서 순서 바꾸기">${fmt(r.arr)}<small>⠿ 끌기</small></span><span><span class="nm">${esc(p.name)}</span><br><span class="mt">${dur(p.stay)} 머묾${!r.fixed&&p.slot!=='any'?' · '+SLOT[p.slot][0]+' 고정':''}${r.slotLate?' · <span class="warn">'+SLOT[p.slot][0]+' 시간대를 넘겨 도착</span>':''}</span>${rinfo}<div class="links"><a href="${esc(nvWeb(p))}" target="_blank" rel="noopener">네이버지도 ↗</a>${p.resv==='need'?`<a href="${esc(nvBook(p))}" target="_blank" rel="noopener">네이버에서 예약하기 ↗</a>`:''}</div></span><span class="ctl"><button data-up="${i}" aria-label="위로" ${i?'':'disabled'}>↑</button><button data-dn="${i}" aria-label="아래로" ${i<ids.length-1?'':'disabled'}>↓</button><select data-mvd="${i}" aria-label="다른 날로 옮기기"><option value="">옮기기</option>${dayOpts(cur)}<option value="un">일정에서 빼기</option></select></span></li>`;
-    return h}).join(''):`<li class="empty">이 날은 아직 비어 있어요. ${S.places.length?'위의 <b>자동으로 코스 짜기</b>를 누르거나 아래 대기 장소를 넣어 주세요.':'오른쪽에서 장소를 추가해 주세요.'}</li>`;
+    return h}).join(''):`<li class="empty">이 날은 아직 비어 있어요. ${S.places.length?'아래 대기 장소를 넣거나 오른쪽에서 장소를 검색해 추가해 주세요.':'오른쪽 <b>장소 찾아서 추가</b>에서 장소를 넣어 주세요.'}</li>`;
   $('#unbox').innerHTML=S.un.length?`<h2 style="font-size:22px;margin:22px 0 6px">아직 배치 안 된 장소 ${S.un.length}곳</h2><ul class="plist" style="margin:0">${S.un.map(id=>{const p=byId(id);return `<li><span>${esc(p.name)} <span class="mt">${dur(p.stay)}</span></span><select data-unadd="${id}" style="width:auto"><option value="">날짜에 넣기</option>${S.plan.map((_,d)=>`<option value="${d}">${d+1}일차</option>`).join('')}</select></li>`}).join('')}</ul>`:'';
+  renderX(sc);
   renderResv();
   $('#plist').innerHTML=S.places.map(p=>`<li><span>${esc(p.name)} ${p.resv!=='none'?`<span class="bd ${p.resv}">${RES[p.resv]}</span>`:''}<br><span class="mt">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)} · ${dur(p.stay)} · ${SLOT[p.slot][0]}</span></span><span class="b"><button data-edit="${p.id}">수정</button><button data-del="${p.id}" aria-label="${esc(p.name)} 삭제">삭제</button></span></li>`).join('');
-  $('#samplenote').textContent=S.sample?'지금 보이는 장소와 예약은 서울 3일 예시예요. 지우고 직접 넣으셔도 됩니다.':'';
   drawBoard();
 }
-function insertBest(d,id){const a=S.plan[d];let bi=a.length,bc=Infinity;for(let i=0;i<=a.length;i++){const t=a.slice();t.splice(i,0,id);const c=dayCost(t.map(byId));if(c<bc){bc=c;bi=i}}a.splice(bi,0,id)}
+function insertBest(d,id){const a=S.plan[d];let bi=a.length,bc=Infinity;for(let i=0;i<=a.length;i++){const t=a.slice();t.splice(i,0,id);const c=dayCost(t.map(byId),d);if(c<bc){bc=c;bi=i}}a.splice(bi,0,id)}
 function dayOf(id){const d=S.plan.findIndex(a=>a.includes(id));return d}
 function renderResv(){
   const R=S.places.filter(p=>p.resv!=='none');
@@ -503,12 +480,10 @@ function renderResv(){
 }
 
 /* ---------- 이벤트 ---------- */
-$('#auto').onclick=()=>commit(autoPlan);
 $('#undo').onclick=()=>{if(!undo.length)return;S=JSON.parse(undo.pop());normalize();save();render()};
 $('#days').onchange=e=>commit(()=>{S.days=+e.target.value});
-$('#start').onchange=e=>commit(()=>{S.start=e.target.value||'09:00'});
 $('#speed').onchange=e=>commit(()=>{S.speed=+e.target.value});
-$('#tabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){cur=+b.dataset.d;view=null;if(nmap)nvFit='day';if(!editId)fillDay2();render();if(qResults.length)showRes(qResults)}};
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){cur=+b.dataset.d;xEdit=null;view=null;if(nmap)nvFit='day';if(!editId)fillDay2();render();if(qResults.length)showRes(qResults)}};
 
 $('#tl').onclick=e=>{const u=e.target.closest('[data-up]'),d=e.target.closest('[data-dn]');
   if(u){const i=+u.dataset.up;commit(()=>{const a=S.plan[cur];[a[i-1],a[i]]=[a[i],a[i-1]]})}
@@ -524,6 +499,44 @@ $('#unbox').onchange=e=>{const s=e.target.closest('[data-unadd]');if(!s||s.value
 $('#rlist').onclick=e=>{const dn=e.target.closest('[data-rdone]'),ed=e.target.closest('[data-redit]');
   if(dn){const p=byId(dn.dataset.rdone);commit(()=>{p.resv='done'});startEdit(p.id);$('#fcode').focus()}
   if(ed)startEdit(ed.dataset.redit)};
+
+/* 하루 시작 전·끝난 후 일정 (주소 없음) */
+let xEdit=null;
+const XL={pre:'하루 시작 전',post:'일정 끝난 후'};
+function xTimes(k,sc){
+  const L=S[k][cur]||[];
+  let t=k==='pre'?toMin(dayStart(cur))-L.reduce((a,x)=>a+(+x.dur||0),0):(sc&&sc.rows.length?sc.end:toMin(dayStart(cur)));
+  return L.map(x=>{if(x.time)t=toMin(x.time);const a=t;t+=+x.dur||0;return {x,a,e:t}});
+}
+function xForm(k,i){const x=i>=0?S[k][cur][i]:{title:'',time:'',dur:'',memo:''};
+  return `<form class="xform" data-k="${k}"><label>할 일<input id="xtitle" required value="${esc(x.title)}" placeholder="${k==='pre'?'예: 호텔 조식, 체크아웃, KTX 이동':'예: 숙소 체크인, 야식, 짐 정리'}"></label>
+  <div class="row3"><label>시각 (비우면 자동)<input id="xtime" type="time" value="${esc(x.time||'')}"></label><label>걸리는 시간(분)<input id="xdur" type="number" min="0" step="5" value="${esc(x.dur??'')}" placeholder="30"></label></div>
+  <label>메모<input id="xmemo" value="${esc(x.memo||'')}" placeholder="선택"></label>
+  <div class="b"><button class="go">${i>=0?'저장':'추가'}</button><button type="button" data-xcancel>취소</button></div></form>`}
+function renderX(sc){
+  ['pre','post'].forEach(k=>{
+    const rows=xTimes(k,sc);
+    let h=`<h3>${XL[k]}${!xEdit||xEdit.k!==k||xEdit.i>=0?`<button data-xadd="${k}">+ 추가</button>`:''}</h3>`;
+    if(rows.length)h+='<ul>'+rows.map((r,i)=>xEdit&&xEdit.k===k&&xEdit.i===i?`<li>${xForm(k,i)}</li>`:`<li class="xi"><span class="tm">${fmt(r.a)}</span><span><b>${esc(r.x.title)}</b><br><span class="mt">${[r.x.dur?dur(+r.x.dur):'',r.x.time?'시각 고정':'',esc(r.x.memo||'')].filter(Boolean).join(' · ')||'&nbsp;'}</span></span><span class="ctl"><button data-xe="${k}:${i}">수정</button><button data-xd="${k}:${i}" aria-label="삭제">삭제</button></span></li>`).join('')+'</ul>';
+    else if(!(xEdit&&xEdit.k===k))h+=`<p class="mt" style="margin:2px 0">${k==='pre'?'조식, 체크아웃, 이동처럼 첫 장소 전에 할 일을 주소 없이 넣을 수 있어요.':'숙소 복귀, 야식처럼 마지막 장소 뒤에 할 일을 넣을 수 있어요.'}</p>`;
+    if(xEdit&&xEdit.k===k&&xEdit.i<0)h+=xForm(k,-1);
+    $('#'+k+'box').innerHTML=h;
+  });
+}
+['prebox','postbox'].forEach(b=>{
+  $('#'+b).addEventListener('click',e=>{
+    const a=e.target.closest('[data-xadd]'),ed=e.target.closest('[data-xe]'),dl=e.target.closest('[data-xd]'),cc=e.target.closest('[data-xcancel]');
+    if(a){xEdit={k:a.dataset.xadd,i:-1};render();$('#xtitle')?.focus()}
+    if(ed){const [k,i]=ed.dataset.xe.split(':');xEdit={k,i:+i};render();$('#xtitle')?.focus()}
+    if(dl){const [k,i]=dl.dataset.xd.split(':');xEdit=null;commit(()=>{S[k][cur].splice(+i,1)})}
+    if(cc){xEdit=null;render()}
+  });
+  $('#'+b).addEventListener('submit',e=>{e.preventDefault();const f=e.target,k=f.dataset.k;
+    const x={title:$('#xtitle').value.trim(),time:$('#xtime').value,dur:$('#xdur').value===''?'':Math.max(0,+$('#xdur').value),memo:$('#xmemo').value.trim()};
+    if(!x.title){$('#xtitle').focus();return}
+    const ed=xEdit;xEdit=null;commit(()=>{if(ed&&ed.i>=0)S[k][cur][ed.i]=x;else S[k][cur].push(x)})});
+});
+$('#sum').addEventListener('change',e=>{if(e.target.id==='dstart'&&e.target.value){const v=e.target.value;commit(()=>{S.starts[cur]=v})}});
 
 /* 장소 검색 */
 let curAddr='',curLink='';
@@ -624,7 +637,7 @@ $('#blist').onchange=e=>{const c=e.target.closest('[data-bi]');if(c){B[+c.datase
 $('#ball').onclick=()=>{const all=B.filter(b=>b.lat).every(b=>b.on);B.forEach(b=>{if(b.lat)b.on=!all});const v=$('#bday').value;renderBulk();$('#bday').value=v};
 function nearestDay(p){let best=-1,bd=Infinity;S.plan.forEach((ids,d)=>{if(!ids.length)return;const m=Math.min(...ids.map(id=>km(byId(id),p)));if(m<bd){bd=m;best=d}});if(best<0)best=S.plan.findIndex(a=>!a.length);return best<0?0:best}
 $('#badd').onclick=()=>{const pick=B.filter(b=>b.on&&b.lat);if(!pick.length)return;const mode=$('#bday').value;let last=cur;
-  commit(()=>{S.sample=false;pick.forEach((b,k)=>{const id='p'+Date.now().toString(36)+k;const p={id,name:b.name||b.addr.split(' ').slice(-2).join(' '),lat:b.lat,lng:b.lng,stay:60,slot:'any',resv:'none',addr:b.addr};S.places.push(p);
+  commit(()=>{pick.forEach((b,k)=>{const id='p'+Date.now().toString(36)+k;const p={id,name:b.name||b.addr.split(' ').slice(-2).join(' '),lat:b.lat,lng:b.lng,stay:60,slot:'any',resv:'none',addr:b.addr};S.places.push(p);
     if(mode==='un')S.un.push(id);else{const d=mode==='auto'?nearestDay(p):+mode;insertBest(d,id);last=d}})});
   cur=last;view=null;nvFit='day';render();
   $('#qmsg').textContent=`${pick.length}곳을 ${mode==='un'?'나중에 정할 목록에':mode==='auto'?'가까운 날에':(+mode+1)+'일차에'} 넣었어요.`;
@@ -647,7 +660,7 @@ $('#form').onsubmit=e=>{e.preventDefault();
   const r=resv==='none'?{rday:null,rtime:'',ppl:'',code:'',memo:''}:{rday:+$('#frday').value||null,rtime:$('#frtime').value,ppl:+$('#fppl').value||'',code:$('#fcode').value.trim(),memo:$('#fmemo').value.trim()};
   const id=editId;
   const fd=+$('#fday').value||0;
-  commit(()=>{S.sample=false;const data={name,stay,slot,resv,...r,...loc,addr:curAddr,link:curLink};
+  commit(()=>{const data={name,stay,slot,resv,...r,...loc,addr:curAddr,link:curLink};
     if(id){const p=byId(id);const oldDay=p.rday;Object.assign(p,data);if(resv==='none'||!p.rday){const nd=fd-1,od=dayOf(id);if(nd!==od){S.plan.forEach(a=>{const i=a.indexOf(id);if(i>=0)a.splice(i,1)});S.un=S.un.filter(x=>x!==id);if(nd>=0&&nd<S.days)insertBest(nd,id);else S.un.push(id)}}const d=(p.rday|0)-1;if(resv!=='none'&&d>=0&&d<S.days&&d!==dayOf(id)&&oldDay!==p.rday){S.plan.forEach(a=>{const i=a.indexOf(id);if(i>=0)a.splice(i,1)});S.un=S.un.filter(x=>x!==id);insertBest(d,id)}}
     else{const nid='p'+Date.now().toString(36);S.places.push({id:nid,...data});let d=(data.rday|0)-1;if(!(d>=0&&d<S.days))d=fd-1;if(d>=0&&d<S.days){insertBest(d,nid);cur=d;view=null;nvFit='day'}else S.un.push(nid)}});
   resetForm();
@@ -672,10 +685,11 @@ $('#zout').onclick=()=>{if(nmap){nmap.setZoom(nmap.getZoom()-1);return}zoomAt(1/
 $('#zfit').onclick=()=>{if(nmap){nvFit='day';drawNaver();return}view=null;drawBoard()};
 $('#zall').onclick=()=>{if(nmap){nvFit='all';drawNaver();return}const svg=$('#svg');view=fitView(S.places,svg.viewBox.baseVal.width,svg.viewBox.baseVal.height);view.user=true;drawBoard()};
 
-$('#reset').onclick=()=>{cur=0;commit(()=>{S={days:S.days,start:S.start,speed:S.speed,sample:false,places:[],plan:[],un:[]}});resetForm()};
-$('#loadsample').onclick=()=>{cur=0;nvFit=true;view=null;commit(()=>{S=sample();normalize();autoPlan()})};
+$('#reset').onclick=()=>{cur=0;commit(()=>{S={...blank(),days:S.days,speed:S.speed}});resetForm()};
 
-function planText(){return S.plan.map((ids,d)=>{const sc=schedule(ids);return `[${d+1}일차]\n`+(ids.length?sc.rows.map(r=>`${fmt(r.arr)} ${r.p.name} (${dur(r.p.stay)})${r.mv?' ← 이동 '+dur(r.mv):''}${r.p.resv!=='none'?' ['+RES[r.p.resv]+(r.p.code?' #'+r.p.code:'')+']':''}`).join('\n'):'(비어 있음)')}).join('\n\n')+(S.un.length?'\n\n[미배치] '+S.un.map(id=>byId(id).name).join(', '):'')}
+function planText(){const keep=cur;const out=S.plan.map((ids,d)=>{cur=d;const sc=schedule(ids,d);const xl=k=>xTimes(k,sc).map(r=>`${fmt(r.a)} ${r.x.title}${r.x.dur?' ('+dur(+r.x.dur)+')':''}${r.x.memo?' - '+r.x.memo:''}`);
+  const lines=[...xl('pre'),...sc.rows.map(r=>`${fmt(r.arr)} ${r.p.name} (${dur(r.p.stay)})${r.mv?' ← 이동 '+dur(r.mv):''}${r.p.resv!=='none'?' ['+RES[r.p.resv]+(r.p.code?' #'+r.p.code:'')+']':''}`),...xl('post')];
+  return `[${d+1}일차] 시작 ${dayStart(d)}\n`+(lines.length?lines.join('\n'):'(비어 있음)')}).join('\n\n')+(S.un.length?'\n\n[미배치] '+S.un.map(id=>byId(id).name).join(', '):'');cur=keep;return out}
 function copyText(t,okEl,fallback){try{navigator.clipboard.writeText(t).then(()=>{okEl.textContent='복사했어요.'},fallback)}catch(x){fallback()}}
 $('#copy').onclick=()=>{const t=planText();copyText(t,$('#copied'),()=>{$('#copytxt').hidden=false;$('#copytxt').value=t;$('#copytxt').select();$('#copied').textContent='아래 글을 직접 복사해 주세요.'})};
 $('#jcopy').onclick=()=>{const t=JSON.stringify(S);$('#json').value=t;copyText(t,$('#jmsg'),()=>{$('#json').select();$('#jmsg').textContent='위 칸의 글을 직접 복사해 주세요.'})};
@@ -686,7 +700,6 @@ $('#nvload').onclick=()=>{if(nmap){nvStatus('이미 켜져 있어요.');return}l
 
 const ro=new ResizeObserver(()=>{if(!nmap)drawBoard()});ro.observe($('#svg'));
 normalize();
-if(first){autoPlan();save()}
 fillDays('');fillDay2();syncResv();
 let savedKey='';try{savedKey=localStorage.getItem(KEYK)||''}catch(x){}
 if(location.hostname===NV_HOST)savedKey=savedKey||NV_KEY;

@@ -430,7 +430,7 @@ function loadNaver(key,hosts){
   const sc=document.createElement('script');
   sc.src=`https://${hosts[0]}/openapi/v3/maps.js?ncpKeyId=${enc(key)}`;
   sc.onload=()=>{if(!window.naver||!window.naver.maps){nvStatus('지도를 불러오지 못했어요.');return}
-    $('#svg').hidden=true;const m=$('#nmap');m.hidden=false;
+    $('#svg').style.display='none';$('#zc').style.display='flex';const m=$('#nmap');m.hidden=false;
     nmap=new naver.maps.Map(m,{center:new naver.maps.LatLng(37.5665,126.978),zoom:12});
     naver.maps.Event.addListener(nmap,'click',e=>{if(!picking)return;$('#floc').value=e.coord.lat().toFixed(5)+', '+e.coord.lng().toFixed(5);togglePick()});
     nvFit='day';$('#boardnote').hidden=true;drawBoard();nvStatus('네이버 지도를 켰어요.');try{localStorage.setItem(KEYK,key)}catch(x){}};

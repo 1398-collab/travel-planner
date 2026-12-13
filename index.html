@@ -104,6 +104,8 @@ ol.tl{list-style:none;margin:0;padding:0}
 .links{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:4px}
 .links a{color:var(--nv);font-weight:700;text-decoration:none}
 .links a:hover{text-decoration:underline}
+.links a.app{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:99px;background:var(--nv);color:#fff!important;font-size:13px;text-decoration:none!important}
+@media(max-width:600px){.links{gap:6px 8px}#keepbox .plist li{grid-template-columns:minmax(0,1fr)}#keepbox .plist li>.b{justify-content:start!important}#keepbox .catin{flex:1 1 7em;width:auto}}
 .mv{color:var(--muted);font-size:13px;padding:2px 0 2px 74px}
 .empty{color:var(--muted);padding:18px 0}
 .bd{display:inline-block;font-size:12px;line-height:20px;padding:0 8px;border-radius:99px;font-weight:700;color:#fff;margin-inline-end:4px}
@@ -371,6 +373,10 @@ function schedule(ids,d){
 }
 
 /* ---------- 네이버지도 링크 ---------- */
+const IS_MOBILE=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+const nvAppPlace=p=>`nmap://place?lat=${p.lat}&lng=${p.lng}&name=${enc(p.name)}&appname=${APPNAME}`;
+const nvAppGo=p=>`nmap://route/${mode()}?dlat=${p.lat}&dlng=${p.lng}&dname=${enc(p.name)}&appname=${APPNAME}`;
+const appLinks=p=>IS_MOBILE?`<a class="app" href="${esc(nvAppPlace(p))}">앱에서 보기</a><a class="app" href="${esc(nvAppGo(p))}">여기서 길찾기</a>`:'';
 const nvWeb=p=>p.link&&/^https:\/\/(map\.naver\.com|naver\.me)\//.test(p.link)?p.link:'https://map.naver.com/p/search/'+enc(p.name+(p.addr?' '+p.addr.split(' ').slice(0,2).join(' '):''));
 const nvBook=p=>'https://search.naver.com/search.naver?query='+enc(p.name+' 예약');
 const mode=()=>({4:'walk',20:'public',35:'car'})[S.speed]||'public';
@@ -496,7 +502,7 @@ function render(){
     if(r.wait)h+=sub(`⏸ ${r.fixed?'예약 시각':SLOT[p.slot][0]+' 시간대'}까지 ${dur(r.wait)} 여유`);
     const badge=p.resv==='none'?'':`<span class="bd ${p.resv}">${RES[p.resv]}</span>`;
     const rinfo=p.resv==='none'?'':`<div class="rinfo">${badge}${[p.rtime?p.rtime+' 예약':'',p.ppl?p.ppl+'명':'',p.code?'#'+esc(p.code):'',esc(p.memo||'')].filter(Boolean).join(' · ')}${r.late?` <span class="warn">예약 시각보다 ${dur(r.late)} 늦게 도착해요</span>`:''}</div>`;
-    h+=`<li class="it" data-i="${i}"><span class="tm" title="끌어서 순서 바꾸기">${fmt(r.arr)}<small>⠿ 끌기</small></span><span><span class="nm">${esc(p.name)}</span><br><span class="mt">${dur(p.stay)} 머묾${!r.fixed&&p.slot!=='any'?' · '+SLOT[p.slot][0]+' 고정':''}${r.slotLate?' · <span class="warn">'+SLOT[p.slot][0]+' 시간대를 넘겨 도착</span>':''}</span>${rinfo}<div class="links"><a href="${esc(nvWeb(p))}" target="_blank" rel="noopener">네이버지도 ↗</a>${p.resv==='need'?`<a href="${esc(nvBook(p))}" target="_blank" rel="noopener">네이버에서 예약하기 ↗</a>`:''}</div></span><span class="ctl"><button data-up="${i}" aria-label="위로" ${i?'':'disabled'}>↑</button><button data-dn="${i}" aria-label="아래로" ${i<ids.length-1?'':'disabled'}>↓</button><select data-mvd="${i}" aria-label="다른 날로 옮기기"><option value="">옮기기</option>${dayOpts(cur)}<option value="un">일정에서 빼기</option><option value="keep">보관함으로</option></select></span></li>`;
+    h+=`<li class="it" data-i="${i}"><span class="tm" title="끌어서 순서 바꾸기">${fmt(r.arr)}<small>⠿ 끌기</small></span><span><span class="nm">${esc(p.name)}</span><br><span class="mt">${dur(p.stay)} 머묾${!r.fixed&&p.slot!=='any'?' · '+SLOT[p.slot][0]+' 고정':''}${r.slotLate?' · <span class="warn">'+SLOT[p.slot][0]+' 시간대를 넘겨 도착</span>':''}</span>${rinfo}<div class="links"><a href="${esc(nvWeb(p))}" target="_blank" rel="noopener">네이버지도 ↗</a>${appLinks(p)}${p.resv==='need'?`<a href="${esc(nvBook(p))}" target="_blank" rel="noopener">네이버에서 예약하기 ↗</a>`:''}</div></span><span class="ctl"><button data-up="${i}" aria-label="위로" ${i?'':'disabled'}>↑</button><button data-dn="${i}" aria-label="아래로" ${i<ids.length-1?'':'disabled'}>↓</button><select data-mvd="${i}" aria-label="다른 날로 옮기기"><option value="">옮기기</option>${dayOpts(cur)}<option value="un">일정에서 빼기</option><option value="keep">보관함으로</option></select></span></li>`;
     return h}).join(''):`<li class="empty">이 날은 아직 비어 있어요. ${S.places.length?'아래 대기 장소를 넣거나 오른쪽에서 장소를 검색해 추가해 주세요.':'오른쪽 <b>장소 찾아서 추가</b>에서 장소를 넣어 주세요.'}</li>`;
   $('#unbox').innerHTML=S.un.length?`<h2 style="font-size:22px;margin:22px 0 6px">아직 배치 안 된 장소 ${S.un.length}곳</h2><ul class="plist" style="margin:0">${S.un.map(id=>{const p=byId(id);return `<li><span>${esc(p.name)} <span class="mt">${dur(p.stay)}</span></span><select data-unadd="${id}" style="width:auto"><option value="">날짜에 넣기</option>${S.plan.map((_,d)=>`<option value="${d}">${d+1}일차</option>`).join('')}<option value="keep">보관함으로</option></select></li>`}).join('')}</ul>`:'';
   renderKeep();
@@ -559,7 +565,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-lm]');if(!
 $('#pfilter').addEventListener('input',renderPlist);
 function renderKeep(){
   const n=S.keep.length;
-  const kitem=id=>{const p=byId(id);return `<li><span>${esc(p.name)}<br><span class="mt">${esc(p.addr||dur(p.stay))}</span>${p.memo&&p.resv==='none'?`<br><span class="mt">메모: ${esc(p.memo)}</span>`:''}<div class="links"><a href="${esc(nvWeb(p))}" target="_blank" rel="noopener">네이버지도 ↗</a></div></span><span class="b" style="display:flex;gap:4px;flex-wrap:wrap;justify-content:end"><input class="catin" data-kcat="${id}" list="catlist" value="${esc(p.cat||'')}" placeholder="카테고리" aria-label="${esc(p.name)} 카테고리"><select data-kadd="${id}" style="width:auto" aria-label="일정에 넣기"><option value="">일정에 넣기</option>${S.plan.map((_,d)=>`<option value="${d+1}">${d+1}일차</option>`).join('')}<option value="un">나중에 정하기</option></select><button data-kdel="${id}" aria-label="${esc(p.name)} 삭제">삭제</button></span></li>`};
+  const kitem=id=>{const p=byId(id);return `<li><span>${esc(p.name)}<br><span class="mt">${esc(p.addr||dur(p.stay))}</span>${p.memo&&p.resv==='none'?`<br><span class="mt">메모: ${esc(p.memo)}</span>`:''}<div class="links"><a href="${esc(nvWeb(p))}" target="_blank" rel="noopener">네이버지도 ↗</a>${appLinks(p)}</div></span><span class="b" style="display:flex;gap:4px;flex-wrap:wrap;justify-content:end"><input class="catin" data-kcat="${id}" list="catlist" value="${esc(p.cat||'')}" placeholder="카테고리" aria-label="${esc(p.name)} 카테고리"><select data-kadd="${id}" style="width:auto" aria-label="일정에 넣기"><option value="">일정에 넣기</option>${S.plan.map((_,d)=>`<option value="${d+1}">${d+1}일차</option>`).join('')}<option value="un">나중에 정하기</option></select><button data-kdel="${id}" aria-label="${esc(p.name)} 삭제">삭제</button></span></li>`};
   const groups=groupBy(S.keep.map(byId),catOf);
   if(keepFilter&&!groups.some(([c])=>c===keepFilter))keepFilter='';
   const chips=groups.length>1?`<div class="seg" style="flex-wrap:wrap;margin:8px 0;width:max-content;max-width:100%"><button type="button" data-kf="" aria-pressed="${!keepFilter}">전체 ${n}</button>${groups.map(([c,it])=>`<button type="button" data-kf="${esc(c)}" aria-pressed="${keepFilter===c}">${esc(c)} ${it.length}</button>`).join('')}</div>`:'';

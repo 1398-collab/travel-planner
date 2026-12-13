@@ -132,6 +132,14 @@ aside h2{font-size:28px;margin-bottom:10px}
 .qres button{width:100%;text-align:start;padding:8px 12px;min-height:52px;display:grid;gap:2px;background:var(--bg)}
 .qres button b{font-size:15px}.qres button span{font-size:13px;color:var(--muted)}
 .qres button:hover{border-color:var(--nv)}
+.bh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.blist{list-style:none;margin:0;padding:0;max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.blist li{border-top:1px solid var(--line)}.blist li:first-child{border:0}
+.blist label{display:grid;grid-template-columns:28px minmax(0,1fr);gap:6px;padding:8px 10px;cursor:pointer;align-items:start}
+.blist input{width:20px;height:20px;min-height:0;margin:2px 0 0}
+.blist b{font-size:15px}.blist span{display:block;font-size:13px;color:var(--muted)}
+.blist .bad{color:var(--acc)}
+#bday{flex:1 1 140px;width:auto}
 form{display:grid;gap:10px;background:var(--soft);padding:16px;border-radius:16px}
 form label{display:grid;gap:3px;font-size:14px;color:var(--muted)}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -156,12 +164,17 @@ code{background:var(--soft);padding:1px 5px;border-radius:5px;font-size:13px;ove
   <aside>
     <h2>장소 찾아서 추가</h2>
     <div class="srch">
-      <label for="q" class="mt">장소 이름·주소, 또는 네이버지도에서 복사한 공유 내용</label>
+      <label for="q" class="mt">주소, 네이버지도 공유 내용, 또는 저장 리스트를 통째로 복사한 글</label>
       <textarea id="q" rows="2" placeholder="예: 서울 종로구 사직로 161&#10;또는 네이버지도 공유 → 복사한 내용 붙여넣기"></textarea>
       <div class="sb"><button class="go" id="qgo">찾기</button><a class="nvbtn" id="qnv" href="https://map.naver.com/" target="_blank" rel="noopener">네이버지도에서 검색 ↗</a></div>
-      <p class="tip">장소 이름으로 찾을 때: <b>네이버지도에서 검색 ↗</b> → 장소 선택 → <b>공유</b> → 복사한 내용을 위 칸에 붙여넣고 <b>찾기</b>. 주소는 바로 입력해도 돼요.</p>
+      <p class="tip"><b>저장 목록에서 가져오기:</b> 네이버지도 <b>저장</b> → 리스트 열기 → 목록을 전부 선택해 복사(또는 리스트 <b>공유</b> 링크를 열어 복사) → 위 칸에 붙여넣고 <b>찾기</b> → 원하는 곳만 체크.<br>장소 하나를 넣을 때: <b>네이버지도에서 검색 ↗</b> → 장소 선택 → <b>공유</b> → 복사한 내용을 위 칸에 붙여넣고 <b>찾기</b>. 주소는 바로 입력해도 돼요.</p>
       <p class="err" id="qmsg"></p>
       <ul class="qres" id="qres"></ul>
+      <div id="bulk" hidden>
+        <div class="bh"><b id="bcount"></b><button id="ball" type="button">전체 선택</button></div>
+        <ul class="blist" id="blist"></ul>
+        <div class="sb"><select id="bday" aria-label="넣을 곳"></select><button class="go" id="badd" type="button">선택한 곳 추가</button></div>
+      </div>
     </div>
     <h2 id="ftitle" style="font-size:22px;margin-top:18px">장소 정보</h2>
     <form id="form" autocomplete="off">
@@ -544,6 +557,8 @@ function showRes(list){qResults=list;$('#qres').innerHTML=list.map((r,i)=>`<li><
 async function doSearch(){
   const t=$('#q').value.trim();$('#qres').innerHTML='';$('#qmsg').textContent='';
   if(!t){$('#qmsg').textContent='찾을 장소나 주소를 넣어 주세요.';return}
+  B=[];renderBulk();
+  const many=parseList(t);if(many.length>=2){doBulk(many);return}
   const p=parseShare(t);qName=p.name;qLink=p.link;
   if(p.loc){showRes([{title:p.name||'네이버지도 위치',addr:p.addr,lat:p.loc.lat,lng:p.loc.lng}]);return}
   const query=p.addr||(p.name&&!p.link?p.name:'');
@@ -566,6 +581,55 @@ $('#qres').onclick=e=>{const b=e.target.closest('[data-qi]');if(!b)return;const 
   if(+$('#fday').value&&name){$('#form').requestSubmit();$('#q').value='';$('#qres').innerHTML='';$('#qmsg').textContent=`'${name}'을(를) 경로에 넣었어요. 머무는 시간·예약은 목록에서 수정할 수 있어요.`}
   else{$('#qmsg').textContent='아래 장소 정보를 확인하고 추가를 눌러 주세요.';$('#fname').focus()}};
 $('#fday').onchange=()=>{if(qResults.length)showRes(qResults)};
+
+/* 저장 리스트 한꺼번에 가져오기 */
+const ADDR_RE=/^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주|충청|전라|경상)[가-힣]*\s+[가-힣]+(시|군|구)(\s|$)|^[가-힣]+(시|군|구)\s+[가-힣0-9]+(로|길|동|읍|면)(\s|\d|$)/;
+const JUNK_RE=/^(리뷰|방문자|블로그|별점|저장|영업|휴무|메모|공유|길찾기|출발|도착|전화|예약|쿠폰|주문|\d+(\.\d+)?\s*(km|m)$|[\d,.\s]+$|[★☆]|\(\d+\)$)/;
+const CATS=new Set('카페 술집 주점 바 시장 베이커리 빵집 음식점 한식 일식 중식 양식 분식 디저트 고기 고깃집 국밥 냉면 치킨 피자 햄버거 브런치 레스토랑 관광명소 명소 공원 박물관 미술관 전시 호텔 숙박 펜션 게스트하우스 쇼핑 백화점 서점 편의점 주차장 해수욕장 산 사찰 궁 유적지 전망대 놀이공원 테마파크 체험 공방 와인바 이자카야 포차 횟집 해산물 돈가스 라멘 초밥 파스타 스테이크 커피 전통찻집 찻집 갤러리 문화시설 쇼핑몰 아울렛 맛집'.split(' '));
+const isCat=x=>CATS.has(x)||(x.length<=20&&/[,·>]/.test(x)&&!/\d/.test(x)&&!ADDR_RE.test(x));
+function parseList(t){
+  const raw=t.replace(/https?:\/\/\S+/g,'').split(/\n/);
+  const out=[],L=[];
+  raw.forEach(r=>{const tab=r.split(/\t|\s{3,}/).map(x=>x.trim()).filter(Boolean);
+    if(tab.length>=2&&ADDR_RE.test(tab[tab.length-1])&&!ADDR_RE.test(tab[0]))L.push({tabName:tab[0].replace(/^\d+\.\s*/,''),x:tab[tab.length-1]});
+    else{const x=r.replace(/\s+/g,' ').trim();if(x)L.push({x})}});
+  let bs=0;
+  L.forEach((o,i)=>{
+    if(o.tabName){out.push({name:o.tabName,addr:o.x});bs=i+1;return}
+    if(!ADDR_RE.test(o.x))return;
+    const cand=L.slice(bs,i).map(z=>z.x).filter(y=>!JUNK_RE.test(y)&&!/^\d+\s*(개|곳)$/.test(y)&&y.length<=40&&!ADDR_RE.test(y));
+    let name='';
+    if(cand.length){const lc=cand[cand.length-1];name=isCat(lc)?(cand.length>=2?cand[cand.length-2]:''):lc}
+    bs=i+1;
+    out.push({name:name.replace(/^\d+\.\s*/,'').replace(/^\[?네이버\s*지도\]?\s*/,''),addr:o.x});
+  });
+  const seen=new Set();return out.filter(o=>{const k=o.name+'|'+o.addr;if(seen.has(k))return false;seen.add(k);return true});
+}
+let B=[];
+function renderBulk(){
+  $('#bulk').hidden=!B.length;if(!B.length)return;
+  const ok=B.filter(b=>b.lat).length,sel=B.filter(b=>b.on).length;
+  $('#bcount').textContent=`${B.length}곳 중 ${ok}곳 찾음 · ${sel}곳 선택`;
+  $('#blist').innerHTML=B.map((b,i)=>`<li><label><input type="checkbox" data-bi="${i}" ${b.on?'checked':''} ${b.lat?'':'disabled'}><span style="display:block"><b>${esc(b.name||'(이름 없음)')}</b><span>${esc(b.addr)}</span>${b.dup?'<span>이미 목록에 있어요</span>':''}${b.state==='wait'?'<span>찾는 중…</span>':b.lat?'':'<span class="bad">위치를 못 찾았어요</span>'}</span></label></li>`).join('');
+  $('#bday').innerHTML='<option value="auto">가까운 날에 자동으로</option>'+S.plan.map((_,d)=>`<option value="${d}">${d+1}일차에</option>`).join('')+'<option value="un">나중에 정하기</option>';
+  $('#badd').textContent=`선택한 ${sel}곳 추가`;$('#badd').disabled=!sel;
+}
+async function doBulk(items){
+  B=items.map(o=>({...o,on:false,state:'wait',dup:S.places.some(p=>p.name===o.name)}));
+  $('#qres').innerHTML='';$('#qmsg').textContent='저장 목록에서 '+B.length+'곳을 찾았어요. 위치를 확인하는 중…';renderBulk();
+  for(const b of B){try{const r=await geocode(b.addr);if(r[0]){b.lat=r[0].lat;b.lng=r[0].lng}}catch(e){if(e==='nogeo'){B.forEach(x=>x.state='');$('#qmsg').textContent='주소 검색은 네이버 지도가 켜진 화면(GitHub 주소)에서 돼요.';renderBulk();return}}b.state='';renderBulk()}
+  $('#qmsg').textContent='넣고 싶은 곳을 체크하고 아래 버튼을 눌러 주세요.';
+}
+$('#blist').onchange=e=>{const c=e.target.closest('[data-bi]');if(c){B[+c.dataset.bi].on=c.checked;const v=$('#bday').value;renderBulk();$('#bday').value=v}};
+$('#ball').onclick=()=>{const all=B.filter(b=>b.lat).every(b=>b.on);B.forEach(b=>{if(b.lat)b.on=!all});const v=$('#bday').value;renderBulk();$('#bday').value=v};
+function nearestDay(p){let best=-1,bd=Infinity;S.plan.forEach((ids,d)=>{if(!ids.length)return;const m=Math.min(...ids.map(id=>km(byId(id),p)));if(m<bd){bd=m;best=d}});if(best<0)best=S.plan.findIndex(a=>!a.length);return best<0?0:best}
+$('#badd').onclick=()=>{const pick=B.filter(b=>b.on&&b.lat);if(!pick.length)return;const mode=$('#bday').value;let last=cur;
+  commit(()=>{S.sample=false;pick.forEach((b,k)=>{const id='p'+Date.now().toString(36)+k;const p={id,name:b.name||b.addr.split(' ').slice(-2).join(' '),lat:b.lat,lng:b.lng,stay:60,slot:'any',resv:'none',addr:b.addr};S.places.push(p);
+    if(mode==='un')S.un.push(id);else{const d=mode==='auto'?nearestDay(p):+mode;insertBest(d,id);last=d}})});
+  cur=last;view=null;nvFit='day';render();
+  $('#qmsg').textContent=`${pick.length}곳을 ${mode==='un'?'나중에 정할 목록에':mode==='auto'?'가까운 날에':(+mode+1)+'일차에'} 넣었어요.`;
+  B=B.filter(b=>!b.on);B.forEach(b=>b.dup=S.places.some(p=>p.name===b.name));renderBulk();if(!B.length)$('#q').value='';
+};
 
 /* 장소 폼 */
 function fillDay2(v){$('#fday').innerHTML='<option value="">나중에 정하기</option>'+S.plan.map((_,d)=>`<option value="${d+1}">${d+1}일차</option>`).join('');$('#fday').value=v===''?'':String(v??cur+1)}

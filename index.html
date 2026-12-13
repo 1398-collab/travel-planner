@@ -652,7 +652,10 @@ async function doSearch(){
     try{const r=await fetch(LIST_PROXY+'?u='+enc(lk[0]));const j=await r.json();
       if(r.ok&&Array.isArray(j.items)){const items=j.items.filter(x=>x.available!==false&&isFinite(x.lat)&&isFinite(x.lng)).map(x=>({name:String(x.name||''),addr:String(x.addr||''),lat:+x.lat,lng:+x.lng,cat:String(x.cat||''),memo:String(x.memo||''),sid:String(x.sid||'')}));
         if(!items.length){$('#qmsg').textContent='리스트에 장소가 없어요.';return}
-        await doBulk(items);$('#qmsg').textContent=`'${j.name||'리스트'}'에서 ${items.length}곳을 불러왔어요. 넣고 싶은 곳을 체크해 주세요.`;return}
+        let filled=0;const fills=[];
+        S.places.forEach(p=>{if((p.cat||'').trim())return;const sid=((p.link||'').match(/place\/(\d+)/)||[])[1];const m=items.find(x=>(sid&&x.sid===sid)||(x.name===p.name&&(!p.addr||!x.addr||x.addr===p.addr||Math.abs(x.lat-p.lat)+Math.abs(x.lng-p.lng)<0.002)));if(m&&m.cat)fills.push([p.id,m.cat,m.sid])});
+        if(fills.length&&shareMode!=='view'){commit(()=>{fills.forEach(([id,c,sid])=>{const p=byId(id);if(p){p.cat=c;if(sid&&!p.link)p.link='https://map.naver.com/p/entry/place/'+sid}})});filled=fills.length}
+        await doBulk(items);$('#qmsg').textContent=`'${j.name||'리스트'}'에서 ${items.length}곳을 불러왔어요.`+(filled?` 이미 있던 장소 ${filled}곳에 카테고리를 채웠어요.`:'')+' 넣고 싶은 곳을 체크해 주세요.';return}
       if(j.error!=='not_a_list_link'){$('#qmsg').textContent='리스트를 불러오지 못했어요. 리스트가 공개(공유) 상태인지 확인하고 잠시 뒤 다시 해 주세요.';return}
     }catch(e){$('#qmsg').textContent='리스트를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.';return}
   }

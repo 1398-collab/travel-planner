@@ -117,6 +117,7 @@ ol.tl{list-style:none;margin:0;padding:0}
     <ol class="tl" id="tl"></ol>
     <div class="xbox" id="postbox"></div>
     <div id="unbox"></div>
+    <div id="keepbox" style="margin-top:14px"></div>
 
 <style>
 .resv{margin-top:28px;border-top:3px solid var(--ink);padding-top:14px}
@@ -260,7 +261,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const enc=encodeURIComponent;
 
-const blank=()=>({days:3,start:'09:00',speed:20,places:[],plan:[],un:[],starts:[],pre:[],post:[]});
+const blank=()=>({days:3,start:'09:00',speed:20,places:[],plan:[],un:[],keep:[],starts:[],pre:[],post:[]});
 function load(){try{const v=JSON.parse(localStorage.getItem(K));if(v&&Array.isArray(v.places))return v}catch(e){}return null}
 function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 
@@ -286,9 +287,10 @@ function normalize(){
   const ids=new Set(S.places.map(p=>p.id));
   S.plan=(S.plan||[]).map(d=>d.filter(id=>ids.has(id)));
   S.un=(S.un||[]).filter(id=>ids.has(id));
+  S.keep=(S.keep||[]).filter(id=>ids.has(id));
   while(S.plan.length<S.days)S.plan.push([]);
   while(S.plan.length>S.days)S.un.push(...S.plan.pop());
-  const seen=new Set([...S.plan.flat(),...S.un]);
+  const seen=new Set([...S.plan.flat(),...S.un,...S.keep]);
   S.places.forEach(p=>{if(!seen.has(p.id))S.un.push(p.id)});
   if(cur>=S.days)cur=S.days-1;
 }
@@ -463,22 +465,26 @@ function render(){
     if(r.wait)h+=sub(`⏸ ${r.fixed?'예약 시각':SLOT[p.slot][0]+' 시간대'}까지 ${dur(r.wait)} 여유`);
     const badge=p.resv==='none'?'':`<span class="bd ${p.resv}">${RES[p.resv]}</span>`;
     const rinfo=p.resv==='none'?'':`<div class="rinfo">${badge}${[p.rtime?p.rtime+' 예약':'',p.ppl?p.ppl+'명':'',p.code?'#'+esc(p.code):'',esc(p.memo||'')].filter(Boolean).join(' · ')}${r.late?` <span class="warn">예약 시각보다 ${dur(r.late)} 늦게 도착해요</span>`:''}</div>`;
-    h+=`<li class="it" data-i="${i}"><span class="tm" title="끌어서 순서 바꾸기">${fmt(r.arr)}<small>⠿ 끌기</small></span><span><span class="nm">${esc(p.name)}</span><br><span class="mt">${dur(p.stay)} 머묾${!r.fixed&&p.slot!=='any'?' · '+SLOT[p.slot][0]+' 고정':''}${r.slotLate?' · <span class="warn">'+SLOT[p.slot][0]+' 시간대를 넘겨 도착</span>':''}</span>${rinfo}<div class="links"><a href="${esc(nvWeb(p))}" target="_blank" rel="noopener">네이버지도 ↗</a>${p.resv==='need'?`<a href="${esc(nvBook(p))}" target="_blank" rel="noopener">네이버에서 예약하기 ↗</a>`:''}</div></span><span class="ctl"><button data-up="${i}" aria-label="위로" ${i?'':'disabled'}>↑</button><button data-dn="${i}" aria-label="아래로" ${i<ids.length-1?'':'disabled'}>↓</button><select data-mvd="${i}" aria-label="다른 날로 옮기기"><option value="">옮기기</option>${dayOpts(cur)}<option value="un">일정에서 빼기</option></select></span></li>`;
+    h+=`<li class="it" data-i="${i}"><span class="tm" title="끌어서 순서 바꾸기">${fmt(r.arr)}<small>⠿ 끌기</small></span><span><span class="nm">${esc(p.name)}</span><br><span class="mt">${dur(p.stay)} 머묾${!r.fixed&&p.slot!=='any'?' · '+SLOT[p.slot][0]+' 고정':''}${r.slotLate?' · <span class="warn">'+SLOT[p.slot][0]+' 시간대를 넘겨 도착</span>':''}</span>${rinfo}<div class="links"><a href="${esc(nvWeb(p))}" target="_blank" rel="noopener">네이버지도 ↗</a>${p.resv==='need'?`<a href="${esc(nvBook(p))}" target="_blank" rel="noopener">네이버에서 예약하기 ↗</a>`:''}</div></span><span class="ctl"><button data-up="${i}" aria-label="위로" ${i?'':'disabled'}>↑</button><button data-dn="${i}" aria-label="아래로" ${i<ids.length-1?'':'disabled'}>↓</button><select data-mvd="${i}" aria-label="다른 날로 옮기기"><option value="">옮기기</option>${dayOpts(cur)}<option value="un">일정에서 빼기</option><option value="keep">보관함으로</option></select></span></li>`;
     return h}).join(''):`<li class="empty">이 날은 아직 비어 있어요. ${S.places.length?'아래 대기 장소를 넣거나 오른쪽에서 장소를 검색해 추가해 주세요.':'오른쪽 <b>장소 찾아서 추가</b>에서 장소를 넣어 주세요.'}</li>`;
-  $('#unbox').innerHTML=S.un.length?`<h2 style="font-size:22px;margin:22px 0 6px">아직 배치 안 된 장소 ${S.un.length}곳</h2><ul class="plist" style="margin:0">${S.un.map(id=>{const p=byId(id);return `<li><span>${esc(p.name)} <span class="mt">${dur(p.stay)}</span></span><select data-unadd="${id}" style="width:auto"><option value="">날짜에 넣기</option>${S.plan.map((_,d)=>`<option value="${d}">${d+1}일차</option>`).join('')}</select></li>`}).join('')}</ul>`:'';
+  $('#unbox').innerHTML=S.un.length?`<h2 style="font-size:22px;margin:22px 0 6px">아직 배치 안 된 장소 ${S.un.length}곳</h2><ul class="plist" style="margin:0">${S.un.map(id=>{const p=byId(id);return `<li><span>${esc(p.name)} <span class="mt">${dur(p.stay)}</span></span><select data-unadd="${id}" style="width:auto"><option value="">날짜에 넣기</option>${S.plan.map((_,d)=>`<option value="${d}">${d+1}일차</option>`).join('')}<option value="keep">보관함으로</option></select></li>`}).join('')}</ul>`:'';
+  renderKeep();
   renderX(sc);
   renderResv();
-  $('#plist').innerHTML=S.places.map(p=>`<li><span>${esc(p.name)} ${p.resv!=='none'?`<span class="bd ${p.resv}">${RES[p.resv]}</span>`:''}<br><span class="mt">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)} · ${dur(p.stay)} · ${SLOT[p.slot][0]}</span></span><span class="b"><button data-edit="${p.id}">수정</button><button data-del="${p.id}" aria-label="${esc(p.name)} 삭제">삭제</button></span></li>`).join('');
+  $('#plist').innerHTML=S.places.map(p=>`<li><span>${esc(p.name)} ${S.keep.includes(p.id)?'<span class="bd" style="background:var(--muted)">보관함</span>':''}${p.resv!=='none'?`<span class="bd ${p.resv}">${RES[p.resv]}</span>`:''}<br><span class="mt">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)} · ${dur(p.stay)} · ${SLOT[p.slot][0]}</span></span><span class="b"><button data-edit="${p.id}">수정</button><button data-del="${p.id}" aria-label="${esc(p.name)} 삭제">삭제</button></span></li>`).join('');
   drawBoard();
 }
 function insertBest(d,id){const a=S.plan[d];let bi=a.length,bc=Infinity;for(let i=0;i<=a.length;i++){const t=a.slice();t.splice(i,0,id);const c=dayCost(t.map(byId),d);if(c<bc){bc=c;bi=i}}a.splice(bi,0,id)}
+function detach(id){S.plan.forEach(a=>{const i=a.indexOf(id);if(i>=0)a.splice(i,1)});S.un=S.un.filter(x=>x!==id);S.keep=S.keep.filter(x=>x!==id)}
+function locOf(id){const d=dayOf(id);return d>=0?String(d+1):S.keep.includes(id)?'keep':''}
+function placeTo(id,w){detach(id);if(w==='keep')S.keep.push(id);else if(w===''||w==null||w==='un')S.un.push(id);else{const d=+w-1;if(d>=0&&d<S.days)insertBest(d,id);else S.un.push(id)}}
 function dayOf(id){const d=S.plan.findIndex(a=>a.includes(id));return d}
 function renderResv(){
   const R=S.places.filter(p=>p.resv!=='none');
   const need=R.filter(p=>p.resv==='need'),done=R.filter(p=>p.resv==='done');
   $('#rcount').innerHTML=`<span><b class="warn">${need.length}</b><span class="mt">예약해야 할 곳</span></span><span><b style="color:var(--ok)">${done.length}</b><span class="mt">예약 완료</span></span>`;
   const sorted=need.concat(done.sort((a,b)=>(dayOf(a.id)-dayOf(b.id))||((fixedAt(a)??0)-(fixedAt(b)??0))));
-  $('#rlist').innerHTML=sorted.length?sorted.map(p=>{const d=dayOf(p.id);return `<li><span><span class="bd ${p.resv}">${RES[p.resv]}</span><b>${esc(p.name)}</b><br><span class="mt">${d>=0?(d+1)+'일차':'미배치'}${p.rtime?' · '+p.rtime:''}${p.ppl?' · '+p.ppl+'명':''}${p.code?' · #'+esc(p.code):''}${p.memo?' · '+esc(p.memo):''}</span></span><span class="b" style="display:flex;gap:4px;flex-wrap:wrap;justify-content:end">${p.resv==='need'?`<a class="nvbtn" href="${esc(nvBook(p))}" target="_blank" rel="noopener">예약하러 가기</a><button data-rdone="${p.id}">완료로 표시</button>`:`<button data-redit="${p.id}">수정</button>`}</span></li>`}).join(''):'<li class="mt" style="display:block">예약이 필요한 장소가 없어요. 장소를 추가하거나 수정할 때 예약 여부를 정할 수 있어요.</li>';
+  $('#rlist').innerHTML=sorted.length?sorted.map(p=>{const d=dayOf(p.id);return `<li><span><span class="bd ${p.resv}">${RES[p.resv]}</span><b>${esc(p.name)}</b><br><span class="mt">${d>=0?(d+1)+'일차':S.keep.includes(p.id)?'보관함':'미배치'}${p.rtime?' · '+p.rtime:''}${p.ppl?' · '+p.ppl+'명':''}${p.code?' · #'+esc(p.code):''}${p.memo?' · '+esc(p.memo):''}</span></span><span class="b" style="display:flex;gap:4px;flex-wrap:wrap;justify-content:end">${p.resv==='need'?`<a class="nvbtn" href="${esc(nvBook(p))}" target="_blank" rel="noopener">예약하러 가기</a><button data-rdone="${p.id}">완료로 표시</button>`:`<button data-redit="${p.id}">수정</button>`}</span></li>`}).join(''):'<li class="mt" style="display:block">예약이 필요한 장소가 없어요. 장소를 추가하거나 수정할 때 예약 여부를 정할 수 있어요.</li>';
 }
 
 /* ---------- 이벤트 ---------- */
@@ -490,14 +496,22 @@ $('#tabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){cur=+b.dataset
 $('#tl').onclick=e=>{const u=e.target.closest('[data-up]'),d=e.target.closest('[data-dn]');
   if(u){const i=+u.dataset.up;commit(()=>{const a=S.plan[cur];[a[i-1],a[i]]=[a[i],a[i-1]]})}
   if(d){const i=+d.dataset.dn;commit(()=>{const a=S.plan[cur];[a[i+1],a[i]]=[a[i],a[i+1]]})}};
-$('#tl').onchange=e=>{const s=e.target.closest('[data-mvd]');if(!s||s.value==='')return;const i=+s.dataset.mvd,v=s.value;commit(()=>{const [id]=S.plan[cur].splice(i,1);if(v==='un')S.un.push(id);else S.plan[+v].push(id)})};
+$('#tl').onchange=e=>{const s=e.target.closest('[data-mvd]');if(!s||s.value==='')return;const i=+s.dataset.mvd,v=s.value;commit(()=>{const [id]=S.plan[cur].splice(i,1);if(v==='un')S.un.push(id);else if(v==='keep')S.keep.push(id);else S.plan[+v].push(id)})};
 let drag=null;
 $('#tl').addEventListener('pointerdown',e=>{const h=e.target.closest('.tm');if(!h)return;const li=h.closest('li[data-i]');e.preventDefault();h.setPointerCapture(e.pointerId);drag={from:+li.dataset.i,to:+li.dataset.i,li};li.classList.add('dragging')});
 $('#tl').addEventListener('pointermove',e=>{if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY),li=el&&el.closest('#tl li[data-i]');document.querySelectorAll('#tl li.over').forEach(l=>l.classList.remove('over'));if(li&&li!==drag.li){li.classList.add('over');drag.to=+li.dataset.i}else if(li===drag.li)drag.to=drag.from});
 const dragEnd=()=>{if(!drag)return;const {from,to}=drag;drag=null;document.querySelectorAll('#tl li').forEach(l=>l.classList.remove('dragging','over'));if(to!==from)commit(()=>{const a=S.plan[cur];const [id]=a.splice(from,1);a.splice(to,0,id)})};
 $('#tl').addEventListener('pointerup',dragEnd);$('#tl').addEventListener('pointercancel',dragEnd);
 
-$('#unbox').onchange=e=>{const s=e.target.closest('[data-unadd]');if(!s||s.value==='')return;const id=s.dataset.unadd,d=+s.value;cur=d;commit(()=>{S.un=S.un.filter(x=>x!==id);S.plan[d].push(id)})};
+$('#unbox').onchange=e=>{const s=e.target.closest('[data-unadd]');if(!s||s.value==='')return;const id=s.dataset.unadd,v=s.value;if(v==='keep'){commit(()=>{placeTo(id,'keep')});return}const d=+v;cur=d;commit(()=>{placeTo(id,d+1)})};
+function renderKeep(){
+  const n=S.keep.length;
+  $('#keepbox').innerHTML=`<details id="keepd" ${keepOpen?'open':''}><summary>보관함 ${n}곳 <span class="mt" style="font-weight:400;margin-left:8px">가지는 않지만 따로 저장해 둔 장소</span></summary>${n?`<ul class="plist" style="margin:0">${S.keep.map(id=>{const p=byId(id);return `<li><span>${esc(p.name)}<br><span class="mt">${esc([p.cat,p.addr].filter(Boolean).join(' · ')||dur(p.stay))}</span>${p.memo&&p.resv==='none'?`<br><span class="mt">메모: ${esc(p.memo)}</span>`:''}<div class="links"><a href="${esc(nvWeb(p))}" target="_blank" rel="noopener">네이버지도 ↗</a></div></span><span class="b" style="display:flex;gap:4px;flex-wrap:wrap;justify-content:end"><select data-kadd="${id}" style="width:auto" aria-label="일정에 넣기"><option value="">일정에 넣기</option>${S.plan.map((_,d)=>`<option value="${d+1}">${d+1}일차</option>`).join('')}<option value="un">나중에 정하기</option></select><button data-kdel="${id}" aria-label="${esc(p.name)} 삭제">삭제</button></span></li>`}).join('')}</ul>`:'<p class="mt" style="margin:6px 0 10px">일정의 <b>옮기기 → 보관함으로</b>, 리스트 가져오기의 <b>보관함에 저장</b>, 장소 정보의 <b>넣을 날짜 → 보관함</b>으로 여기에 모아둘 수 있어요.</p>'}</details>`;
+}
+let keepOpen=false;
+$('#keepbox').addEventListener('toggle',e=>{if(e.target.id==='keepd')keepOpen=e.target.open},true);
+$('#keepbox').addEventListener('change',e=>{const s=e.target.closest('[data-kadd]');if(!s||!s.value)return;const id=s.dataset.kadd,v=s.value;if(v!=='un'){cur=+v-1;view=null;nvFit='day'}commit(()=>{placeTo(id,v)})});
+$('#keepbox').addEventListener('click',e=>{const b=e.target.closest('[data-kdel]');if(!b)return;const id=b.dataset.kdel;commit(()=>{S.places=S.places.filter(p=>p.id!==id)})});
 $('#rlist').onclick=e=>{const dn=e.target.closest('[data-rdone]'),ed=e.target.closest('[data-redit]');
   if(dn){const p=byId(dn.dataset.rdone);commit(()=>{p.resv='done'});startEdit(p.id);$('#fcode').focus()}
   if(ed)startEdit(ed.dataset.redit)};
@@ -568,7 +582,7 @@ function parseShare(t){
 function geocode(q){return new Promise((res,rej)=>{const N=window.naver&&naver.maps&&naver.maps.Service;if(!N)return rej('nogeo');
   N.geocode({query:q},(st,r)=>{if(st!==N.Status.OK)return rej('err');res(((r.v2&&r.v2.addresses)||[]).slice(0,6).map(a=>({addr:a.roadAddress||a.jibunAddress,sub:a.roadAddress&&a.jibunAddress?a.jibunAddress:'',lat:+a.y,lng:+a.x})))})})}
 let qResults=[],qName='',qLink='';
-function showRes(list){qResults=list;$('#qres').innerHTML=list.map((r,i)=>`<li><button data-qi="${i}"><b>${esc(r.title||qName||((r.addr||'').match(/\d[\d-]*\s+(.+)$/)||[])[1]||r.addr)}</b><span>${esc(r.addr||'')}${r.sub?' · '+esc(r.sub):''}</span><span style="color:var(--nv);font-weight:700">${(+$('#fday').value)?$('#fday').value+'일차 경로에 추가':'선택'}</span></button></li>`).join('')}
+function showRes(list){qResults=list;$('#qres').innerHTML=list.map((r,i)=>`<li><button data-qi="${i}"><b>${esc(r.title||qName||((r.addr||'').match(/\d[\d-]*\s+(.+)$/)||[])[1]||r.addr)}</b><span>${esc(r.addr||'')}${r.sub?' · '+esc(r.sub):''}</span><span style="color:var(--nv);font-weight:700">${$('#fday').value==='keep'?'보관함에 저장':(+$('#fday').value)?$('#fday').value+'일차 경로에 추가':'선택'}</span></button></li>`).join('')}
 async function doSearch(){
   const t=$('#q').value.trim();$('#qres').innerHTML='';$('#qmsg').textContent='';
   if(!t){$('#qmsg').textContent='찾을 장소나 주소를 넣어 주세요.';return}
@@ -604,7 +618,7 @@ $('#qres').onclick=e=>{const b=e.target.closest('[data-qi]');if(!b)return;const 
   const bld=(r.addr||'').match(/\d[\d-]*\s+(.+)$/),name=(r.title&&r.title!=='네이버지도 위치'&&r.title!==r.addr?r.title:qName)||(bld?bld[1]:'')||($('#fname').value.trim())||(r.addr||'').split(' ').slice(-2).join(' ');
   $('#fname').value=name;$('#floc').value=r.lat.toFixed(6)+', '+r.lng.toFixed(6);curAddr=r.addr||'';curLink=qLink||'';
   if(nmap)nmap.panTo(new naver.maps.LatLng(r.lat,r.lng));
-  if(+$('#fday').value&&name){$('#form').requestSubmit();$('#q').value='';$('#qres').innerHTML='';$('#qmsg').textContent=`'${name}'을(를) 경로에 넣었어요. 머무는 시간·예약은 목록에서 수정할 수 있어요.`}
+  if((+$('#fday').value||$('#fday').value==='keep')&&name){$('#form').requestSubmit();$('#q').value='';$('#qres').innerHTML='';$('#qmsg').textContent=`'${name}'을(를) 경로에 넣었어요. 머무는 시간·예약은 목록에서 수정할 수 있어요.`}
   else{$('#qmsg').textContent='아래 장소 정보를 확인하고 추가를 눌러 주세요.';$('#fname').focus()}};
 $('#fday').onchange=()=>{if(qResults.length)showRes(qResults)};
 
@@ -637,7 +651,7 @@ function renderBulk(){
   const ok=B.filter(b=>b.lat).length,sel=B.filter(b=>b.on).length;
   $('#bcount').textContent=`${B.length}곳 중 ${ok}곳 찾음 · ${sel}곳 선택`;
   $('#blist').innerHTML=B.map((b,i)=>`<li><label><input type="checkbox" data-bi="${i}" ${b.on?'checked':''} ${b.lat?'':'disabled'}><span style="display:block"><b>${esc(b.name||'(이름 없음)')}</b><span>${esc([b.cat,b.addr].filter(Boolean).join(' · '))}</span>${b.memo?`<span>메모: ${esc(b.memo)}</span>`:''}${b.dup?'<span>이미 목록에 있어요</span>':''}${b.state==='wait'?'<span>찾는 중…</span>':b.lat?'':'<span class="bad">위치를 못 찾았어요</span>'}</span></label></li>`).join('');
-  $('#bday').innerHTML='<option value="auto">가까운 날에 자동으로</option>'+S.plan.map((_,d)=>`<option value="${d}">${d+1}일차에</option>`).join('')+'<option value="un">나중에 정하기</option>';
+  $('#bday').innerHTML='<option value="auto">가까운 날에 자동으로</option>'+S.plan.map((_,d)=>`<option value="${d}">${d+1}일차에</option>`).join('')+'<option value="un">나중에 정하기</option><option value="keep">보관함에 저장</option>';
   $('#badd').textContent=`선택한 ${sel}곳 추가`;$('#badd').disabled=!sel;
 }
 async function doBulk(items){
@@ -650,32 +664,32 @@ $('#blist').onchange=e=>{const c=e.target.closest('[data-bi]');if(c){B[+c.datase
 $('#ball').onclick=()=>{const all=B.filter(b=>b.lat).every(b=>b.on);B.forEach(b=>{if(b.lat)b.on=!all});const v=$('#bday').value;renderBulk();$('#bday').value=v};
 function nearestDay(p){let best=-1,bd=Infinity;S.plan.forEach((ids,d)=>{if(!ids.length)return;const m=Math.min(...ids.map(id=>km(byId(id),p)));if(m<bd){bd=m;best=d}});if(best<0)best=S.plan.findIndex(a=>!a.length);return best<0?0:best}
 $('#badd').onclick=()=>{const pick=B.filter(b=>b.on&&b.lat);if(!pick.length)return;const mode=$('#bday').value;let last=cur;
-  commit(()=>{pick.forEach((b,k)=>{const id='p'+Date.now().toString(36)+k;const p={id,name:b.name||b.addr.split(' ').slice(-2).join(' '),lat:b.lat,lng:b.lng,stay:60,slot:'any',resv:'none',addr:b.addr,link:b.sid?'https://map.naver.com/p/entry/place/'+b.sid:''};S.places.push(p);
-    if(mode==='un')S.un.push(id);else{const d=mode==='auto'?nearestDay(p):+mode;insertBest(d,id);last=d}})});
+  commit(()=>{pick.forEach((b,k)=>{const id='p'+Date.now().toString(36)+k;const p={id,name:b.name||b.addr.split(' ').slice(-2).join(' '),lat:b.lat,lng:b.lng,stay:60,slot:'any',resv:'none',addr:b.addr,cat:b.cat||'',memo:b.memo||'',link:b.sid?'https://map.naver.com/p/entry/place/'+b.sid:''};S.places.push(p);
+    if(mode==='un')S.un.push(id);else if(mode==='keep')S.keep.push(id);else{const d=mode==='auto'?nearestDay(p):+mode;insertBest(d,id);last=d}})});
   cur=last;view=null;nvFit='day';render();
-  $('#qmsg').textContent=`${pick.length}곳을 ${mode==='un'?'나중에 정할 목록에':mode==='auto'?'가까운 날에':(+mode+1)+'일차에'} 넣었어요.`;
+  $('#qmsg').textContent=`${pick.length}곳을 ${mode==='un'?'나중에 정할 목록에':mode==='keep'?'보관함에':mode==='auto'?'가까운 날에':(+mode+1)+'일차에'} 넣었어요.`;
   B=B.filter(b=>!b.on);B.forEach(b=>b.dup=S.places.some(p=>p.name===b.name));renderBulk();if(!B.length)$('#q').value='';
 };
 
 /* 장소 폼 */
-function fillDay2(v){$('#fday').innerHTML='<option value="">나중에 정하기</option>'+S.plan.map((_,d)=>`<option value="${d+1}">${d+1}일차</option>`).join('');$('#fday').value=v===''?'':String(v??cur+1)}
+function fillDay2(v){$('#fday').innerHTML='<option value="">나중에 정하기</option>'+S.plan.map((_,d)=>`<option value="${d+1}">${d+1}일차</option>`).join('')+'<option value="keep">보관함 (가지 않음)</option>';$('#fday').value=v===''?'':String(v??cur+1)}
 function fillDays(v){$('#frday').innerHTML='<option value="">상관없음</option>'+S.plan.map((_,d)=>`<option value="${d+1}">${d+1}일차</option>`).join('');$('#frday').value=v?String(v):''}
 function syncResv(){const on=$('#fresv').value!=='none';$('#rfields').hidden=!on;$('#rfields').style.display=on?'grid':'none'}
 $('#fresv').onchange=syncResv;
 $('#fname').oninput=()=>{const n=$('#fname').value.trim();$('#fsearch').href=n?'https://map.naver.com/p/search/'+enc(n):'https://map.naver.com/'};
 function parseLoc(v){const m=String(v).match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);if(!m)return null;let lat=+m[1],lng=+m[2];if(Math.abs(lat)>90&&Math.abs(lng)<=90)[lat,lng]=[lng,lat];if(Math.abs(lat)>90||Math.abs(lng)>180)return null;return {lat,lng}}
 function resetForm(){editId=null;$('#form').reset();$('#fstay').value=60;fillDays('');fillDay2();curAddr='';curLink='';syncResv();$('#ftitle').textContent='장소 추가';$('#fsubmit').textContent='추가';$('#fcancel').hidden=true;$('#ferr').textContent='';$('#fsearch').href='https://map.naver.com/'}
-function startEdit(id){const p=byId(id);if(!p)return;editId=id;$('#fname').value=p.name;$('#floc').value=p.lat.toFixed(5)+', '+p.lng.toFixed(5);$('#fstay').value=p.stay;$('#fslot').value=p.slot;$('#fresv').value=p.resv;fillDays(p.rday);fillDay2(dayOf(id)>=0?dayOf(id)+1:'');curAddr=p.addr||'';curLink=p.link||'';$('#frtime').value=p.rtime||'';$('#fppl').value=p.ppl||'';$('#fcode').value=p.code||'';$('#fmemo').value=p.memo||'';syncResv();$('#ftitle').textContent='장소 수정';$('#fsubmit').textContent='저장';$('#fcancel').hidden=false;$('#fname').oninput();$('#form').scrollIntoView({block:'nearest'})}
+function startEdit(id){const p=byId(id);if(!p)return;editId=id;$('#fname').value=p.name;$('#floc').value=p.lat.toFixed(5)+', '+p.lng.toFixed(5);$('#fstay').value=p.stay;$('#fslot').value=p.slot;$('#fresv').value=p.resv;fillDays(p.rday);fillDay2(locOf(id));curAddr=p.addr||'';curLink=p.link||'';$('#frtime').value=p.rtime||'';$('#fppl').value=p.ppl||'';$('#fcode').value=p.code||'';$('#fmemo').value=p.memo||'';syncResv();$('#ftitle').textContent='장소 수정';$('#fsubmit').textContent='저장';$('#fcancel').hidden=false;$('#fname').oninput();$('#form').scrollIntoView({block:'nearest'})}
 $('#form').onsubmit=e=>{e.preventDefault();
   const name=$('#fname').value.trim(),loc=parseLoc($('#floc').value),stay=Math.max(10,+$('#fstay').value||60),slot=$('#fslot').value,resv=$('#fresv').value;
   if(!name){$('#ferr').textContent='장소 이름을 적어 주세요.';return}
   if(!loc){$('#ferr').textContent='위치를 "37.5796, 126.9770"처럼 위도, 경도로 넣거나 지도에서 찍어 주세요.';return}
   const r=resv==='none'?{rday:null,rtime:'',ppl:'',code:'',memo:''}:{rday:+$('#frday').value||null,rtime:$('#frtime').value,ppl:+$('#fppl').value||'',code:$('#fcode').value.trim(),memo:$('#fmemo').value.trim()};
   const id=editId;
-  const fd=+$('#fday').value||0;
+  const fdv=$('#fday').value,fd=+fdv||0;
   commit(()=>{const data={name,stay,slot,resv,...r,...loc,addr:curAddr,link:curLink};
-    if(id){const p=byId(id);const oldDay=p.rday;Object.assign(p,data);if(resv==='none'||!p.rday){const nd=fd-1,od=dayOf(id);if(nd!==od){S.plan.forEach(a=>{const i=a.indexOf(id);if(i>=0)a.splice(i,1)});S.un=S.un.filter(x=>x!==id);if(nd>=0&&nd<S.days)insertBest(nd,id);else S.un.push(id)}}const d=(p.rday|0)-1;if(resv!=='none'&&d>=0&&d<S.days&&d!==dayOf(id)&&oldDay!==p.rday){S.plan.forEach(a=>{const i=a.indexOf(id);if(i>=0)a.splice(i,1)});S.un=S.un.filter(x=>x!==id);insertBest(d,id)}}
-    else{const nid='p'+Date.now().toString(36);S.places.push({id:nid,...data});let d=(data.rday|0)-1;if(!(d>=0&&d<S.days))d=fd-1;if(d>=0&&d<S.days){insertBest(d,nid);cur=d;view=null;nvFit='day'}else S.un.push(nid)}});
+    if(id){const p=byId(id);const oldDay=p.rday;Object.assign(p,data);if(resv==='none'||!p.rday){if(fdv!==locOf(id))placeTo(id,fdv)}const d=(p.rday|0)-1;if(resv!=='none'&&d>=0&&d<S.days&&d!==dayOf(id)&&oldDay!==p.rday){placeTo(id,d+1)}}
+    else{const nid='p'+Date.now().toString(36);S.places.push({id:nid,...data});let d=(data.rday|0)-1;if(!(d>=0&&d<S.days))d=fd-1;if(d>=0&&d<S.days){insertBest(d,nid);cur=d;view=null;nvFit='day'}else if(fdv==='keep')S.keep.push(nid);else S.un.push(nid)}});
   resetForm();
 };
 $('#fcancel').onclick=resetForm;
@@ -702,7 +716,7 @@ $('#reset').onclick=()=>{cur=0;commit(()=>{S={...blank(),days:S.days,speed:S.spe
 
 function planText(){const keep=cur;const out=S.plan.map((ids,d)=>{cur=d;const sc=schedule(ids,d);const xl=k=>xTimes(k,sc).map(r=>`${fmt(r.a)} ${r.x.title}${r.x.dur?' ('+dur(+r.x.dur)+')':''}${r.x.memo?' - '+r.x.memo:''}`);
   const lines=[...xl('pre'),...sc.rows.map(r=>`${fmt(r.arr)} ${r.p.name} (${dur(r.p.stay)})${r.mv?' ← 이동 '+dur(r.mv):''}${r.p.resv!=='none'?' ['+RES[r.p.resv]+(r.p.code?' #'+r.p.code:'')+']':''}`),...xl('post')];
-  return `[${d+1}일차] 시작 ${dayStart(d)}\n`+(lines.length?lines.join('\n'):'(비어 있음)')}).join('\n\n')+(S.un.length?'\n\n[미배치] '+S.un.map(id=>byId(id).name).join(', '):'');cur=keep;return out}
+  return `[${d+1}일차] 시작 ${dayStart(d)}\n`+(lines.length?lines.join('\n'):'(비어 있음)')}).join('\n\n')+(S.un.length?'\n\n[미배치] '+S.un.map(id=>byId(id).name).join(', '):'')+(S.keep.length?'\n\n[보관함] '+S.keep.map(id=>byId(id).name).join(', '):'');cur=keep;return out}
 function copyText(t,okEl,fallback){try{navigator.clipboard.writeText(t).then(()=>{okEl.textContent='복사했어요.'},fallback)}catch(x){fallback()}}
 $('#copy').onclick=()=>{const t=planText();copyText(t,$('#copied'),()=>{$('#copytxt').hidden=false;$('#copytxt').value=t;$('#copytxt').select();$('#copied').textContent='아래 글을 직접 복사해 주세요.'})};
 $('#jcopy').onclick=()=>{const t=JSON.stringify(S);$('#json').value=t;copyText(t,$('#jmsg'),()=>{$('#json').select();$('#jmsg').textContent='위 칸의 글을 직접 복사해 주세요.'})};

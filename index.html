@@ -77,11 +77,27 @@ main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);padding:0 0 40px;
 .dock #boardnote{display:none}
 @media(min-width:1100px){
   .wrap{max-width:1880px}
-  main{grid-template-columns:minmax(0,1.35fr) minmax(420px,1fr);grid-template-areas:"m c" "m a"}
+  main{grid-template-columns:minmax(0,1fr) minmax(280px,23%) minmax(250px,20%);grid-template-areas:"m c a";gap:12px}
   #maincol{grid-area:c}#sidecol{grid-area:a}
   .mapcard{grid-area:m;position:sticky;top:72px}
   .dock .board{flex:none;aspect-ratio:3/2;max-height:calc(100vh - 150px)}
   #pinbtn{display:none}
+  /* 일정·나머지 칸: 따로 스크롤, 촘촘하게 */
+  #maincol,#sidecol{position:sticky;top:72px;max-height:calc(100vh - 84px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;gap:12px;padding-right:2px}
+  #maincol .card,#sidecol .card{padding:12px}
+  #maincol .sh h2,#sidecol .sh h2{font-size:15px}
+  #maincol .tl li.it{grid-template-columns:28px 42px minmax(0,1fr);gap:4px 8px;padding:8px 2px;font-size:13px}
+  #maincol .tl .ctl{grid-column:3;justify-content:start;display:flex;flex-wrap:nowrap;gap:4px;align-items:center}
+  #maincol .tl .ctl button{min-height:26px;min-width:26px;padding:0 6px}
+  #maincol .tl .ctl select{width:auto;min-height:26px;font-size:12px;padding-block:0}
+  #maincol .tl .links{margin-top:2px}
+  #maincol .mv{padding-left:86px!important;font-size:11.5px}
+  #maincol .xi{grid-template-columns:44px minmax(0,1fr) auto;gap:6px}
+  #sidecol #keepbox .plist li{grid-template-columns:minmax(0,1fr)}
+  #sidecol #keepbox .plist li>.b{justify-content:start!important}
+  #sidecol #keepbox .catin{flex:1 1 6em;width:auto}
+  #sidecol .plist li{font-size:13px}
+  .stats{margin:10px 0}
 }
 @media(max-width:1099.98px){
   .mapcard.pin{position:sticky;top:var(--pintop,0px);z-index:15;box-shadow:0 4px 10px #0002}
@@ -227,9 +243,9 @@ code{background:var(--chip);padding:1px 5px;border-radius:3px;font-size:12px;ove
 .krow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:8px}
 
 /* 보기 전용 · 공유창 */
-body.ro aside,body.ro .ctl,body.ro .xbox h3 button,body.ro .xi .ctl,body.ro .ubox select,body.ro [data-kadd],body.ro [data-kdel],body.ro [data-kcat],body.ro #undo,body.ro #sharebtn,body.ro .tm small{display:none!important}
+body.ro #sidecol>:not(#sec-keep):not(#sec-resv),body.ro .ctl,body.ro .xbox h3 button,body.ro .xi .ctl,body.ro .ubox select,body.ro [data-kadd],body.ro [data-kdel],body.ro [data-kcat],body.ro #undo,body.ro #sharebtn,body.ro .tm small{display:none!important}
 body.ro main{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:none!important}body.ro .mapcard{grid-area:auto!important}
-@media(min-width:1100px){body.ro main{grid-template-columns:minmax(0,1.35fr) minmax(420px,1fr)!important;grid-template-areas:"m c"!important}body.ro .mapcard{grid-area:m!important}}
+@media(min-width:1100px){body.ro main{grid-template-columns:minmax(0,1fr) minmax(280px,23%) minmax(250px,20%)!important;grid-template-areas:"m c a"!important}body.ro .mapcard{grid-area:m!important}}
 body.ro #days,body.ro #speed,body.ro #dstart{pointer-events:none;opacity:.7}
 .shp{position:fixed;inset:0;background:#0006;z-index:50;display:grid;place-items:center;padding:16px}
 .shp>div{background:var(--card);color:var(--ink);border-radius:8px;padding:20px;max-width:560px;width:100%;display:grid;gap:12px;max-height:90vh;overflow:auto;border:1px solid var(--line)}
@@ -274,14 +290,6 @@ body.ro #days,body.ro #speed,body.ro #dstart{pointer-events:none;opacity:.7}
     <div class="ubox" id="unbox"></div>
     <p style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0;align-items:center"><button id="copy">일정 텍스트로 복사</button><span id="copied" class="mt"></span></p>
     <textarea id="copytxt" hidden style="height:180px;margin-top:8px"></textarea>
-  </section>
-  <section class="card" id="sec-keep">
-    <div id="keepbox"></div>
-  </section>
-  <section class="card resv" id="sec-resv">
-    <div class="sh"><h2><span class="n">03.</span>예약 현황</h2></div>
-    <div class="rcount" id="rcount"></div>
-    <ul class="rlist" id="rlist"></ul>
   </section>
   </div>
   <aside class="col" id="sidecol">
@@ -335,6 +343,14 @@ body.ro #days,body.ro #speed,body.ro #dstart{pointer-events:none;opacity:.7}
       <button class="go" id="fsubmit">추가</button>
       <button type="button" id="fcancel" hidden>수정 취소</button>
     </form>
+  </section>
+  <section class="card" id="sec-keep">
+    <div id="keepbox"></div>
+  </section>
+  <section class="card resv" id="sec-resv">
+    <div class="sh"><h2><span class="n">03.</span>예약 현황</h2></div>
+    <div class="rcount" id="rcount"></div>
+    <ul class="rlist" id="rlist"></ul>
   </section>
   <section class="card" id="sec-list">
     <div class="sh"><h2>장소 목록 <span class="mt" id="pcount"></span></h2>

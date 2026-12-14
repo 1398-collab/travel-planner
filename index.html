@@ -66,8 +66,29 @@ header h1{font-size:18px}
 @media(max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats>div:nth-child(3){border-left:0}.stats>div:nth-child(n+3){border-top:1px solid var(--line)}}
 
 /* 레이아웃 · 카드 */
-main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);padding:0 0 40px}
-@media(min-width:1000px){main{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}}
+main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);padding:0 0 40px;align-items:start}
+.mapcard{display:flex;flex-direction:column;padding:12px}
+.mapcard .sh{margin-bottom:8px}
+#pinbtn[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:#fff}
+/* 지도를 옆에 붙여 두기: 넓은 화면은 오른쪽에 늘 보이게 */
+.dock .board{flex:1 1 auto;min-height:0}
+.dock .board svg{position:absolute;inset:0;width:100%;height:100%!important}
+.dock #nmap{position:absolute;inset:0;height:100%}
+.dock #boardnote{display:none}
+@media(min-width:1100px){
+  body:not(.wide) .wrap{max-width:1880px}
+  main{grid-template-columns:minmax(0,1fr) minmax(400px,1fr);grid-template-areas:"c m" "a m"}
+  #maincol{grid-area:c}#sidecol{grid-area:a}
+  .mapcard{grid-area:m;position:sticky;top:72px;height:calc(100vh - 88px);min-height:420px}
+  #pinbtn{display:none}
+}
+@media(min-width:1500px){
+  main{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr) minmax(460px,1.15fr);grid-template-areas:"c a m"}
+}
+@media(max-width:1099.98px){
+  .mapcard.pin{position:sticky;top:var(--pintop,0px);z-index:15;box-shadow:0 4px 10px #0002}
+  .mapcard.pin .board{height:42vh;min-height:220px}
+}
 .col{display:grid;gap:16px;align-content:start}
 .card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px}
 .sh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
@@ -209,7 +230,8 @@ code{background:var(--chip);padding:1px 5px;border-radius:3px;font-size:12px;ove
 
 /* 보기 전용 · 공유창 */
 body.ro aside,body.ro .ctl,body.ro .xbox h3 button,body.ro .xi .ctl,body.ro .ubox select,body.ro [data-kadd],body.ro [data-kdel],body.ro [data-kcat],body.ro #undo,body.ro #sharebtn,body.ro .tm small{display:none!important}
-body.ro main{grid-template-columns:minmax(0,1fr)!important}
+body.ro main{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:none!important}body.ro .mapcard{grid-area:auto!important}
+@media(min-width:1100px){body.ro main{grid-template-columns:minmax(0,1fr) minmax(420px,1fr)!important;grid-template-areas:"c m"!important}body.ro .mapcard{grid-area:m!important}}
 body.ro #days,body.ro #speed,body.ro #dstart{pointer-events:none;opacity:.7}
 .shp{position:fixed;inset:0;background:#0006;z-index:50;display:grid;place-items:center;padding:16px}
 .shp>div{background:var(--card);color:var(--ink);border-radius:8px;padding:20px;max-width:560px;width:100%;display:grid;gap:12px;max-height:90vh;overflow:auto;border:1px solid var(--line)}
@@ -239,11 +261,14 @@ body.ro #days,body.ro #speed,body.ro #dstart{pointer-events:none;opacity:.7}
 <div class="wrap">
 <div class="stats" id="stats"></div>
 <main>
-  <div class="col">
-  <section class="card" id="sec-plan">
-    <div class="sh"><h2><span class="n">01.</span>일정</h2><div class="tabs" id="tabs" role="tablist" style="margin:0"></div></div>
+  <section class="card mapcard" id="sec-map" aria-label="지도">
+    <div class="sh"><div class="tabs" id="tabs" role="tablist" style="margin:0"></div><button type="button" class="tbtn" id="pinbtn" aria-pressed="false">지도 고정</button></div>
     <div class="board" id="board"><svg id="svg" role="img" aria-label="장소 위치와 날짜별 경로"></svg><div id="nmap" hidden></div><div class="zc" id="zc"><button id="zin" aria-label="확대">+</button><button id="zout" aria-label="축소">−</button><button id="zfit">이 날 맞춤</button><button id="zall">전체</button></div><span class="hint" id="hint">끌어서 이동 · 휠/두 손가락으로 확대</span></div>
     <p class="mt" id="boardnote" style="margin:6px 0 0">배경은 페이지에 담긴 간단한 지도예요(시·군·구 경계와 큰 강, 통계청 2013 · Natural Earth). 길·건물까지 보려면 각 장소의 <b>네이버지도 ↗</b>를 누르세요.</p>
+  </section>
+  <div class="col" id="maincol">
+  <section class="card" id="sec-plan">
+    <div class="sh"><h2><span class="n">01.</span>일정</h2></div>
     <div class="sum" id="sum"></div>
     <div class="xbox" id="prebox"></div>
     <ol class="tl" id="tl"></ol>
@@ -261,7 +286,7 @@ body.ro #days,body.ro #speed,body.ro #dstart{pointer-events:none;opacity:.7}
     <ul class="rlist" id="rlist"></ul>
   </section>
   </div>
-  <aside class="col">
+  <aside class="col" id="sidecol">
   <section class="card" id="sec-add">
     <div class="sh"><h2>장소 찾아서 추가</h2></div>
     <div class="srch">
@@ -478,7 +503,7 @@ function fitView(list,w,h){
 }
 function niceKm(maxKm){const n=[.05,.1,.2,.5,1,2,5,10,20,50,100,200];let b=n[0];n.forEach(v=>{if(v<=maxKm)b=v});return b}
 function drawBoard(){if(nmap){drawNaver();return}
-  const svg=$('#svg'),w=svg.clientWidth||600,h=Math.round(Math.min(Math.max(w*.62,280),480));
+  const svg=$('#svg'),dk=isDocked(),w=(dk?$('#board').clientWidth:svg.clientWidth)||600,h=dk?Math.max(200,$('#board').clientHeight||420):Math.round(Math.min(Math.max(w*.62,280),480));
   svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.setAttribute('height',h);
   const dayP=(S.plan[cur]||[]).map(byId);
   const key=cur+'|'+dayP.map(p=>p.id+p.lat+p.lng).join();
@@ -929,7 +954,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#shp').hidden=tru
   if(share){pullPlan(true);startSync()}
 })();
 
-const ro=new ResizeObserver(()=>{if(!nmap)drawBoard()});ro.observe($('#svg'));
+const ro=new ResizeObserver(()=>{if(nmap){try{const b=$('#nmap');nmap.setSize(new naver.maps.Size(b.clientWidth,b.clientHeight))}catch(x){}}else drawBoard()});ro.observe($('#svg'));ro.observe($('#board'));
+const WIDE=matchMedia('(min-width:1100px)');let pinned=false;try{pinned=localStorage.getItem('tcp.pin')==='1'}catch(x){}
+function isDocked(){return WIDE.matches||pinned}
+function applyDock(){const mc=$('#sec-map');mc.classList.toggle('pin',pinned&&!WIDE.matches);mc.classList.toggle('dock',isDocked());$('#pinbtn').setAttribute('aria-pressed',String(pinned));$('#pinbtn').textContent=pinned?'지도 고정 해제':'지도 고정';
+  const hd=document.querySelector('header');mc.style.setProperty('--pintop',(hd&&getComputedStyle(hd).position==='sticky'?hd.offsetHeight:0)+'px');view=view&&view.user?view:null;drawBoard()}
+$('#pinbtn').onclick=()=>{pinned=!pinned;try{localStorage.setItem('tcp.pin',pinned?'1':'0')}catch(x){}applyDock()};
+WIDE.addEventListener?WIDE.addEventListener('change',applyDock):WIDE.addListener(applyDock);applyDock();
 normalize();
 fillDays('');fillDay2();syncResv();
 let savedKey='';try{savedKey=localStorage.getItem(KEYK)||''}catch(x){}

@@ -98,18 +98,23 @@ main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);padding:0 0 40px}
 
 /* 타임라인 */
 ol.tl{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-.tl li.it{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 4px;border-bottom:1px solid var(--line)}
+.tl li.it{display:grid;grid-template-columns:30px 52px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 4px;border-bottom:1px solid var(--line)}
 .tl li.it:hover{background:var(--soft)}
 .tl li.dragging{opacity:.5;background:var(--prisoft)}
 .tl li.over{box-shadow:inset 0 2px 0 var(--pri)}
 .tl .tm{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;cursor:grab;user-select:none;touch-action:none}
 .tl .tm small{display:block;font-size:11px;font-weight:400;color:var(--muted)}
 .tl .nm{font-weight:700;font-size:14px}
+.ord{appearance:none;-webkit-appearance:none;width:26px;height:26px;min-height:26px;padding:0;border:2px solid var(--card);border-radius:50%;color:#fff;font-weight:700;font-size:12.5px;text-align:center;text-align-last:center;cursor:pointer;box-shadow:0 0 0 1px var(--line2);margin-top:1px;font-variant-numeric:tabular-nums}
+.ord:hover{box-shadow:0 0 0 2px var(--pri)}
+.ord option{color:var(--ink);background:var(--card)}
+@media (pointer:coarse){.ord{width:30px;height:30px;min-height:30px}}
+body.ro .ord{pointer-events:none;box-shadow:none}
 .tl .ctl{display:flex;gap:4px;flex-wrap:wrap;justify-content:end}
 .tl .ctl button{padding:0 8px;min-width:32px}
 .tl .ctl select{width:auto;font-size:12.5px}
-@media(max-width:600px){.tl li.it{grid-template-columns:48px minmax(0,1fr)}.tl .ctl{grid-column:2;justify-content:start}.mv{padding-left:60px!important}}
-.mv{color:var(--muted);font-size:12px;padding:4px 4px 4px 72px;border-bottom:1px dashed var(--line)}
+@media(max-width:600px){.tl li.it{grid-template-columns:30px 46px minmax(0,1fr)}.tl .ctl{grid-column:3;justify-content:start}.mv{padding-left:100px!important}}
+.mv{color:var(--muted);font-size:12px;padding:4px 4px 4px 106px;border-bottom:1px dashed var(--line)}
 .mv a{color:var(--nv)!important}
 .empty{color:var(--muted);padding:20px 4px;border-bottom:1px solid var(--line)}
 .links{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;margin-top:4px;align-items:center}
@@ -561,7 +566,7 @@ function render(){
     if(r.wait)h+=sub(`⏸ ${r.fixed?'예약 시각':SLOT[p.slot][0]+' 시간대'}까지 ${dur(r.wait)} 여유`);
     const badge=p.resv==='none'?'':`<span class="bd ${p.resv}">${RES[p.resv]}</span>`;
     const rinfo=p.resv==='none'?'':`<div class="rinfo">${badge}${[p.rtime?p.rtime+' 예약':'',p.ppl?p.ppl+'명':'',p.code?'#'+esc(p.code):'',esc(p.memo||'')].filter(Boolean).join(' · ')}${r.late?` <span class="warn">예약 시각보다 ${dur(r.late)} 늦게 도착해요</span>`:''}</div>`;
-    h+=`<li class="it" data-i="${i}"><span class="tm" title="끌어서 순서 바꾸기">${fmt(r.arr)}<small>⠿ 끌기</small></span><span><span class="nm">${esc(p.name)}</span><br><span class="mt">${dur(p.stay)} 머묾${!r.fixed&&p.slot!=='any'?' · '+SLOT[p.slot][0]+' 고정':''}${r.slotLate?' · <span class="warn">'+SLOT[p.slot][0]+' 시간대를 넘겨 도착</span>':''}</span>${rinfo}<div class="links"><a href="${esc(nvWeb(p))}" target="_blank" rel="noopener">네이버지도 ↗</a>${appLinks(p)}${p.resv==='need'?`<a href="${esc(nvBook(p))}" target="_blank" rel="noopener">네이버에서 예약하기 ↗</a>`:''}</div></span><span class="ctl"><button data-up="${i}" aria-label="위로" ${i?'':'disabled'}>↑</button><button data-dn="${i}" aria-label="아래로" ${i<ids.length-1?'':'disabled'}>↓</button><select data-mvd="${i}" aria-label="다른 날로 옮기기"><option value="">옮기기</option>${dayOpts(cur)}<option value="un">일정에서 빼기</option><option value="keep">보관함으로</option></select></span></li>`;
+    h+=`<li class="it" data-i="${i}"><select class="ord" data-ord="${i}" aria-label="${esc(p.name)} 순서 (지금 ${i+1}번)" title="눌러서 순서 바꾸기" style="background:${COL[cur%COL.length]}">${ids.map((_,k)=>`<option value="${k}"${k===i?' selected':''}>${k+1}</option>`).join('')}</select><span class="tm" title="끌어서 순서 바꾸기">${fmt(r.arr)}<small>⠿ 끌기</small></span><span><span class="nm">${esc(p.name)}</span><br><span class="mt">${dur(p.stay)} 머묾${!r.fixed&&p.slot!=='any'?' · '+SLOT[p.slot][0]+' 고정':''}${r.slotLate?' · <span class="warn">'+SLOT[p.slot][0]+' 시간대를 넘겨 도착</span>':''}</span>${rinfo}<div class="links"><a href="${esc(nvWeb(p))}" target="_blank" rel="noopener">네이버지도 ↗</a>${appLinks(p)}${p.resv==='need'?`<a href="${esc(nvBook(p))}" target="_blank" rel="noopener">네이버에서 예약하기 ↗</a>`:''}</div></span><span class="ctl"><button data-up="${i}" aria-label="위로" ${i?'':'disabled'}>↑</button><button data-dn="${i}" aria-label="아래로" ${i<ids.length-1?'':'disabled'}>↓</button><select data-mvd="${i}" aria-label="다른 날로 옮기기"><option value="">옮기기</option>${dayOpts(cur)}<option value="un">일정에서 빼기</option><option value="keep">보관함으로</option></select></span></li>`;
     return h}).join(''):`<li class="empty">이 날은 아직 비어 있어요. ${S.places.length?'아래 대기 장소를 넣거나 오른쪽에서 장소를 검색해 추가해 주세요.':'오른쪽 <b>장소 찾아서 추가</b>에서 장소를 넣어 주세요.'}</li>`;
   $('#unbox').innerHTML=S.un.length?`<h3>아직 배치 안 된 장소 ${S.un.length}곳</h3><ul class="plist">${S.un.map(id=>{const p=byId(id);return `<li><span>${esc(p.name)} <span class="mt">${dur(p.stay)}</span></span><select data-unadd="${id}" style="width:auto"><option value="">날짜에 넣기</option>${S.plan.map((_,d)=>`<option value="${d}">${d+1}일차</option>`).join('')}<option value="keep">보관함으로</option></select></li>`}).join('')}</ul>`:'';
   renderKeep();
@@ -594,7 +599,7 @@ $('#tabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){cur=+b.dataset
 $('#tl').onclick=e=>{const u=e.target.closest('[data-up]'),d=e.target.closest('[data-dn]');
   if(u){const i=+u.dataset.up;commit(()=>{const a=S.plan[cur];[a[i-1],a[i]]=[a[i],a[i-1]]})}
   if(d){const i=+d.dataset.dn;commit(()=>{const a=S.plan[cur];[a[i+1],a[i]]=[a[i],a[i+1]]})}};
-$('#tl').onchange=e=>{const s=e.target.closest('[data-mvd]');if(!s||s.value==='')return;const i=+s.dataset.mvd,v=s.value;commit(()=>{const [id]=S.plan[cur].splice(i,1);if(v==='un')S.un.push(id);else if(v==='keep')S.keep.push(id);else S.plan[+v].push(id)})};
+$('#tl').onchange=e=>{const o=e.target.closest('[data-ord]');if(o){const from=+o.dataset.ord,to=+o.value;if(from!==to)commit(()=>{const a=S.plan[cur];const [id]=a.splice(from,1);a.splice(to,0,id)});return}const s=e.target.closest('[data-mvd]');if(!s||s.value==='')return;const i=+s.dataset.mvd,v=s.value;commit(()=>{const [id]=S.plan[cur].splice(i,1);if(v==='un')S.un.push(id);else if(v==='keep')S.keep.push(id);else S.plan[+v].push(id)})};
 let drag=null;
 $('#tl').addEventListener('pointerdown',e=>{const h=e.target.closest('.tm');if(!h)return;const li=h.closest('li[data-i]');e.preventDefault();h.setPointerCapture(e.pointerId);drag={from:+li.dataset.i,to:+li.dataset.i,li};li.classList.add('dragging')});
 $('#tl').addEventListener('pointermove',e=>{if(!drag)return;const el=document.elementFromPoint(e.clientX,e.clientY),li=el&&el.closest('#tl li[data-i]');document.querySelectorAll('#tl li.over').forEach(l=>l.classList.remove('over'));if(li&&li!==drag.li){li.classList.add('over');drag.to=+li.dataset.i}else if(li===drag.li)drag.to=drag.from});

@@ -72,18 +72,16 @@ main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);padding:0 0 40px;
 #pinbtn[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:#fff}
 /* 지도를 옆에 붙여 두기: 넓은 화면은 오른쪽에 늘 보이게 */
 .dock .board{flex:1 1 auto;min-height:0}
-.dock .board svg{position:absolute;inset:0;width:100%;height:100%!important}
+.dock .board>#svg{position:absolute;inset:0;width:100%;height:100%!important}
 .dock #nmap{position:absolute;inset:0;height:100%}
 .dock #boardnote{display:none}
 @media(min-width:1100px){
-  body:not(.wide) .wrap{max-width:1880px}
-  main{grid-template-columns:minmax(0,1fr) minmax(400px,1fr);grid-template-areas:"c m" "a m"}
+  .wrap{max-width:1880px}
+  main{grid-template-columns:minmax(0,1.35fr) minmax(420px,1fr);grid-template-areas:"m c" "m a"}
   #maincol{grid-area:c}#sidecol{grid-area:a}
-  .mapcard{grid-area:m;position:sticky;top:72px;height:calc(100vh - 88px);min-height:420px}
+  .mapcard{grid-area:m;position:sticky;top:72px}
+  .dock .board{flex:none;aspect-ratio:3/2;max-height:calc(100vh - 150px)}
   #pinbtn{display:none}
-}
-@media(min-width:1500px){
-  main{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr) minmax(460px,1.15fr);grid-template-areas:"c a m"}
 }
 @media(max-width:1099.98px){
   .mapcard.pin{position:sticky;top:var(--pintop,0px);z-index:15;box-shadow:0 4px 10px #0002}
@@ -97,8 +95,8 @@ main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);padding:0 0 40px;
 
 /* 지도 */
 .board{position:relative;background:var(--sea);border-radius:4px;overflow:hidden;border:1px solid var(--line)}
-.board svg{display:block;width:100%;touch-action:none;cursor:grab}
-.board.pick svg,.board.pick #nmap{cursor:crosshair!important}
+.board>#svg{display:block;width:100%;touch-action:none;cursor:grab}
+.board.pick>#svg,.board.pick #nmap{cursor:crosshair!important}
 #nmap{width:100%;height:420px}
 .zc{position:absolute;right:8px;top:8px;z-index:5;display:flex;gap:4px}
 .zc button{min-height:30px;min-width:30px;padding:0 8px;font-size:12px;font-weight:600;box-shadow:0 1px 2px #0001}
@@ -231,7 +229,7 @@ code{background:var(--chip);padding:1px 5px;border-radius:3px;font-size:12px;ove
 /* 보기 전용 · 공유창 */
 body.ro aside,body.ro .ctl,body.ro .xbox h3 button,body.ro .xi .ctl,body.ro .ubox select,body.ro [data-kadd],body.ro [data-kdel],body.ro [data-kcat],body.ro #undo,body.ro #sharebtn,body.ro .tm small{display:none!important}
 body.ro main{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:none!important}body.ro .mapcard{grid-area:auto!important}
-@media(min-width:1100px){body.ro main{grid-template-columns:minmax(0,1fr) minmax(420px,1fr)!important;grid-template-areas:"c m"!important}body.ro .mapcard{grid-area:m!important}}
+@media(min-width:1100px){body.ro main{grid-template-columns:minmax(0,1.35fr) minmax(420px,1fr)!important;grid-template-areas:"m c"!important}body.ro .mapcard{grid-area:m!important}}
 body.ro #days,body.ro #speed,body.ro #dstart{pointer-events:none;opacity:.7}
 .shp{position:fixed;inset:0;background:#0006;z-index:50;display:grid;place-items:center;padding:16px}
 .shp>div{background:var(--card);color:var(--ink);border-radius:8px;padding:20px;max-width:560px;width:100%;display:grid;gap:12px;max-height:90vh;overflow:auto;border:1px solid var(--line)}
